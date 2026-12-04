@@ -11,16 +11,16 @@
   },
   "dependencies": {
     "@astrojs/check": "^0.9.9",
-    "@astrojs/react": "^5.0.7",
-    "@types/react": "^18.3.4",
-    "@types/react-dom": "^18.3.0",
-    "astro": "^6.4.8",
-    "lorem-ipsum": "^2.0.8",
+    "@astrojs/react": "^7.1.9",
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
+    "astro": "^7.4.13",
+    "lorem-ipsum": "^3.0.0",
     "lottie-web": "^5.13.0",
-    "motion": "^12.42.2",
-    "react": "^18.3.1",
-    "react-dom": "^18.3.1",
+    "motion": "^14.14.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
     "tempus": "workspace:*",
-    "typescript": "^5.5.4"
+    "typescript": "^7.0.2"
   }
 }
