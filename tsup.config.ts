@@ -43,7 +43,10 @@ const coreBrowserOptions = makeBuildOptions(
   'tempus',
   'packages/core/browser.ts',
   'browser',
-  { dts: false }
+  // Loaded with a classic <script> tag, so wrap it in an IIFE: as ESM output
+  // every top-level binding (`var version`, `Clock`, and one-letter names in
+  // the minified file) became a global on `window`.
+  { dts: false, format: 'iife' }
 )
 
 const profilerOptions = makeBuildOptions(
