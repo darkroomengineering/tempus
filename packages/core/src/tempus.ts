@@ -386,6 +386,13 @@ class TempusImpl {
 
     this.flushUnsubscribe?.()
     this.flushUnsubscribe = undefined
+
+    // Hand callbacks that are still waiting for their frame back to the
+    // native rAF. Dropping them would silently kill every loop that was
+    // absorbed while patched (they only reschedule themselves when they run).
+    for (const callback of this.rafQueue.values()) {
+      originalRAF(callback)
+    }
     this.rafQueue.clear()
     this.patchedRAF = undefined
     this.patchedCancelRAF = undefined
