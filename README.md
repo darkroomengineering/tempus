@@ -303,6 +303,31 @@ Restores the original native `requestAnimationFrame` and `cancelAnimationFrame`.
   - `fps`: `number` (default: `5`) - overlay refresh rate
   - `container`: `HTMLElement` (default: `document.body`) - mount target
 
+## Migrating to v1
+
+v1 changes what a callback receives. Callbacks used to get positional arguments; they now get a single `state` object.
+
+```javascript
+// before (0.x and 1.0.0-dev.17 or earlier)
+Tempus.add((time, deltaTime, frameCount) => {
+  lenis.raf(time)
+})
+
+// v1
+Tempus.add(({ time, deltaTime, frame }) => {
+  lenis.raf(time)
+})
+```
+
+Nothing throws if you forget to update a callback: the first parameter is simply the `state` object instead of a number, and code that forwards it (`lenis.raf(time)`, `gsap.updateRoot(time / 1000)`) silently stops working. If an animation froze right after upgrading, check your callback signatures first.
+
+Other changes:
+
+- `frameCount` is now `state.frame`.
+- The `priority` option is renamed to `order`. `priority` still works as a deprecated alias.
+- The numeric `idle` option is gone. Use [`state.budget()`](#idle-pattern-frame-budget) to gate work on the time left in the frame.
+- `useTempus` callbacks receive the same `state` object.
+
 ## Best Practices
 
 - Order callbacks deliberately: things others depend on (like scroll) should run first — give them a lower `order` (e.g. `-1`)
