@@ -56,21 +56,33 @@ type PatchEntry = {
   lastFrame: number
 }
 
+type CallbackEntry = {
+  callback: TempusCallback
+  order: number
+  uid: UID
+  label: string
+  samples: number[]
+  // Cleared by remove() so a callback unsubscribed mid-frame is skipped even
+  // though the frame is still iterating the array it used to be in.
+  active: boolean
+}
+
 class Framerate {
-  callbacks: {
-    callback: TempusCallback
-    order: number
-    uid: UID
-    label: string
-    samples: number[]
-    // Cleared by remove() so a callback unsubscribed mid-frame is skipped even
-    // though the frame is still iterating the array it used to be in.
-    active: boolean
-  }[] = []
+  // Bumped on every add()/remove() in any bucket, so Tempus knows when its
+  // merged, order-sorted queue is out of date.
+  static revision = 0
+
+  callbacks: CallbackEntry[] = []
   fps: number | string
   time = 0
   lastTickDate = 0
   framesCount = 0
+  // Set by raf() when this bucket's callbacks should run on the current frame,
+  // along with the deltaTime they should see (longer than the frame's own
+  // delta for throttled buckets). The callbacks themselves are run by Tempus,
+  // interleaved with every other bucket's in global `order`.
+  due = false
+  dueDeltaTime = 0
 
   constructor(fps: number | string = Number.POSITIVE_INFINITY) {
     this.fps = fps
@@ -96,24 +108,12 @@ class Framerate {
   }
 
   dispatch(state: TempusState) {
-    // add() and remove() never mutate the array in place (they swap in a new
-    // one), so this reference is a stable snapshot for the whole frame even if
-    // a callback subscribes or unsubscribes while we iterate.
-    const callbacks = this.callbacks
-
-    for (const entry of callbacks) {
-      // Unsubscribed earlier in this same frame: don't run it again.
-      if (!entry.active) continue
-
-      const duration = stopwatch(() => {
-        entry.callback(state)
-      })
-
-      pushSample(entry.samples, duration)
-    }
+    this.due = true
+    this.dueDeltaTime = state.deltaTime
   }
 
   raf(state: TempusState) {
+    this.due = false
     this.time += state.deltaTime
 
     if (this.isRelativeFps) {
@@ -167,6 +167,7 @@ class Framerate {
       ...this.callbacks,
       { callback, order, uid, label, samples: [], active: true },
     ].sort((a, b) => a.order - b.order)
+    Framerate.revision++
 
     return () => this.remove(uid)
   }
@@ -177,6 +178,7 @@ class Framerate {
       entry.active = false
       return false
     })
+    Framerate.revision++
   }
 }
 
@@ -187,6 +189,14 @@ class TempusImpl {
   usage = 0
   private rafId: number | undefined
   frameCount = 0
+
+  // Every callback from every fps bucket, sorted by `order` (then by
+  // registration), so `order` holds across the whole frame and not just among
+  // callbacks that share an fps. Rebuilt lazily after add()/remove(); the
+  // array is replaced, never mutated, so a frame in progress keeps iterating
+  // a stable snapshot.
+  private queue: { entry: CallbackEntry; framerate: Framerate }[] = []
+  private queueRevision = Framerate.revision
 
   // Frame rate the per-callback `budget` is measured against. At 60fps the
   // budget is ~16.67ms; callbacks call `state.budget()` to see how much of it
@@ -295,6 +305,21 @@ class TempusImpl {
     console.warn('Tempus.add: fps is not a number or a string ending with "%"')
   }
 
+  private getQueue() {
+    if (this.queueRevision !== Framerate.revision) {
+      this.queue = Object.values(this.framerates)
+        .flatMap((framerate) =>
+          framerate.callbacks.map((entry) => ({ entry, framerate }))
+        )
+        .sort(
+          (a, b) => a.entry.order - b.entry.order || a.entry.uid - b.entry.uid
+        )
+      this.queueRevision = Framerate.revision
+    }
+
+    return this.queue
+  }
+
   private raf = (browserElapsed: number) => {
     if (!isClient) return
 
@@ -319,9 +344,27 @@ class TempusImpl {
     this.state.frame = this.frameCount
 
     const duration = stopwatch(() => {
+      // First let each fps bucket decide whether it is due this frame...
       for (const framerate of Object.values(this.framerates)) {
         framerate.raf(this.state)
       }
+
+      // ...then run the due callbacks of all buckets in one pass, in `order`.
+      for (const { entry, framerate } of this.getQueue()) {
+        // Skip buckets throttled out of this frame, and callbacks that were
+        // unsubscribed earlier in this same frame.
+        if (!framerate.due || !entry.active) continue
+
+        this.state.deltaTime = framerate.dueDeltaTime
+
+        const duration = stopwatch(() => {
+          entry.callback(this.state)
+        })
+
+        pushSample(entry.samples, duration)
+      }
+
+      this.state.deltaTime = deltaTime
     })
 
     if (deltaTime) {
@@ -436,15 +479,14 @@ class TempusImpl {
   // every loop absorbed by Tempus.patch(), normalized to one shape. Samples
   // are copied so consumers can't mutate live state.
   inspect(): TempusCallbackInfo[] {
-    const added = Object.values(this.framerates).flatMap((framerate) =>
-      framerate.callbacks.map((callback) => ({
-        label: callback.label,
-        samples: callback.samples.slice(),
-        order: callback.order,
-        fps: framerate.fps,
-        source: 'add' as const,
-      }))
-    )
+    // In execution order.
+    const added = this.getQueue().map(({ entry, framerate }) => ({
+      label: entry.label,
+      samples: entry.samples.slice(),
+      order: entry.order,
+      fps: framerate.fps,
+      source: 'add' as const,
+    }))
 
     // Absorbed loops all run inside the single shim slot: every frame, never
     // skipped, no individual order.
