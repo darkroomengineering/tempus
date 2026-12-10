@@ -1,0 +1,44 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "tempus",
+  "version": "1.0.0",
+  "description": "Skills for using Tempus, the single requestAnimationFrame loop by Darkroom Engineering: setup, callback ordering, Lenis, GSAP and Three.js integration, and common mistakes.",
+  "author": {
+    "name": "Darkroom Engineering",
+    "url": "https://darkroom.engineering"
+  },
+  "homepage": "https://github.com/darkroomengineering/tempus",
+  "repository": "https://github.com/darkroomengineering/tempus",
+  "license": "MIT",
+  "keywords": [
+    "tempus",
+    "requestanimationframe",
+    "raf",
+    "animation",
+    "lenis",
+    "gsap",
+    "react",
+    "nextjs"
+  ],
+  "extensions": {
+    "com.openai": {
+      "interface": {
+        "displayName": "Tempus",
+        "shortDescription": "Run every animation in one requestAnimationFrame loop.",
+        "longDescription": "Official skills for Tempus by Darkroom Engineering. Tempus merges every requestAnimationFrame call into one loop and runs callbacks in an explicit order. These skills set Tempus up in your project, wire Lenis, GSAP, Three.js and React Three Fiber to the shared loop in the right order, and steer clear of the common mistakes: layout reads inside frame callbacks, duplicate loops, and pre-v1 callback signatures.",
+        "developerName": "Darkroom Engineering",
+        "category": "Coding",
+        "capabilities": [],
+        "websiteURL": "https://darkroom.engineering",
+        "defaultPrompt": [
+          "Set up Tempus in this Next.js app with Lenis.",
+          "Move every animation loop in this project onto Tempus.",
+          "Why is my scroll animation a frame behind with Tempus?"
+        ],
+        "brandColor": "#000000",
+        "composerIcon": "./assets/icon.png",
+        "logo": "./assets/logo.png"
+      }
+    }
+  }
+}
