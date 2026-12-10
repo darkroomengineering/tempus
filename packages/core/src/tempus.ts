@@ -284,7 +284,11 @@ class TempusImpl {
     const elapsed = this.clock.time
     const deltaTime = this.clock.deltaTime
 
-    this.fps = 1000 / deltaTime
+    // deltaTime is 0 on the first frame and on the first frame after play();
+    // keep the previous reading rather than reporting Infinity.
+    if (deltaTime) {
+      this.fps = 1000 / deltaTime
+    }
     this.frameStartTime = performance.now()
 
     this.state.time = elapsed
