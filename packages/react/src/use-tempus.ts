@@ -11,11 +11,19 @@ function useTempus(callback: TempusCallback, options?: TempusOptions) {
   const callbackRef = useRef(callback)
   callbackRef.current = callback
 
+  // Depend on the option values themselves so an inline options object doesn't
+  // resubscribe on every render. (Not JSON.stringify: it turns Infinity and
+  // -Infinity into null, so e.g. order: Infinity -> -Infinity went unnoticed.)
+  const { order, priority, fps, label } = options ?? {}
+
   useEffect(() => {
-    return Tempus.add((...args) => {
-      callbackRef.current(...args)
-    }, options)
-  }, [JSON.stringify(options)])
+    return Tempus.add(
+      (...args) => {
+        callbackRef.current(...args)
+      },
+      { order, priority, fps, label }
+    )
+  }, [order, priority, fps, label])
 }
 
 export { useTempus }

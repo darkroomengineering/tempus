@@ -56,21 +56,39 @@ type PatchEntry = {
   lastFrame: number
 }
 
+type CallbackEntry = {
+  callback: TempusCallback
+  order: number
+  uid: UID
+  label: string
+  samples: number[]
+  // Cleared by remove() so a callback unsubscribed mid-frame is skipped even
+  // though the frame is still iterating the array it used to be in.
+  active: boolean
+}
+
 class Framerate {
-  callbacks: {
-    callback: TempusCallback
-    order: number
-    uid: UID
-    label: string
-    samples: number[]
-  }[] = []
+  // Bumped on every add()/remove() in any bucket, so Tempus knows when its
+  // merged, order-sorted queue is out of date.
+  static revision = 0
+
+  callbacks: CallbackEntry[] = []
   fps: number | string
   time = 0
   lastTickDate = 0
   framesCount = 0
+  // Set by raf() when this bucket's callbacks should run on the current frame,
+  // along with the deltaTime they should see (longer than the frame's own
+  // delta for throttled buckets). The callbacks themselves are run by Tempus,
+  // interleaved with every other bucket's in global `order`.
+  due = false
+  dueDeltaTime = 0
 
-  constructor(fps: number | string = Number.POSITIVE_INFINITY) {
+  // `now` is the clock time the bucket is created at, so the first deltaTime it
+  // reports is measured from its creation rather than from the loop's start.
+  constructor(fps: number | string = Number.POSITIVE_INFINITY, now = 0) {
     this.fps = fps
+    this.lastTickDate = now
   }
 
   get isRelativeFps() {
@@ -93,16 +111,12 @@ class Framerate {
   }
 
   dispatch(state: TempusState) {
-    for (let i = 0; i < this.callbacks.length; i++) {
-      const duration = stopwatch(() => {
-        this.callbacks[i]?.callback(state)
-      })
-
-      pushSample(this.callbacks[i]!.samples, duration)
-    }
+    this.due = true
+    this.dueDeltaTime = state.deltaTime
   }
 
   raf(state: TempusState) {
+    this.due = false
     this.time += state.deltaTime
 
     if (this.isRelativeFps) {
@@ -150,14 +164,24 @@ class Framerate {
     }
 
     const uid = getUID()
-    this.callbacks.push({ callback, order, uid, label, samples: [] })
-    this.callbacks.sort((a, b) => a.order - b.order)
+    // Copy-on-write (see dispatch): a callback added mid-frame must not
+    // reshuffle the array the current frame is iterating.
+    this.callbacks = [
+      ...this.callbacks,
+      { callback, order, uid, label, samples: [], active: true },
+    ].sort((a, b) => a.order - b.order)
+    Framerate.revision++
 
     return () => this.remove(uid)
   }
 
   remove(uid: UID) {
-    this.callbacks = this.callbacks.filter(({ uid: u }) => uid !== u)
+    this.callbacks = this.callbacks.filter((entry) => {
+      if (entry.uid !== uid) return true
+      entry.active = false
+      return false
+    })
+    Framerate.revision++
   }
 }
 
@@ -168,6 +192,14 @@ class TempusImpl {
   usage = 0
   private rafId: number | undefined
   frameCount = 0
+
+  // Every callback from every fps bucket, sorted by `order` (then by
+  // registration), so `order` holds across the whole frame and not just among
+  // callbacks that share an fps. Rebuilt lazily after add()/remove(); the
+  // array is replaced, never mutated, so a frame in progress keeps iterating
+  // a stable snapshot.
+  private queue: { entry: CallbackEntry; framerate: Framerate }[] = []
+  private queueRevision = Framerate.revision
 
   // Frame rate the per-callback `budget` is measured against. At 60fps the
   // budget is ~16.67ms; callbacks call `state.budget()` to see how much of it
@@ -187,6 +219,9 @@ class TempusImpl {
   // patch() state
   private patched = false
   private rafQueue = new Map<number, FrameRequestCallback>()
+  // The batch being flushed this frame, kept reachable so cancelAnimationFrame
+  // can still drop a callback that is queued for this frame but hasn't run yet.
+  private rafBatch?: Map<number, FrameRequestCallback>
   private rafHandleId = 0
   private patchedRAF?: typeof window.requestAnimationFrame
   private patchedCancelRAF?: typeof window.cancelAnimationFrame
@@ -224,7 +259,9 @@ class TempusImpl {
     for (const framerate of Object.values(this.framerates)) {
       framerate.framesCount = 0
       framerate.time = 0
-      framerate.lastTickDate = performance.now()
+      // Same timeline as state.time (the clock's elapsed time), which
+      // clock.reset() below rewinds to 0. Not performance.now().
+      framerate.lastTickDate = 0
     }
 
     this.clock.reset()
@@ -269,22 +306,51 @@ class TempusImpl {
       typeof fps === 'number' ||
       (typeof fps === 'string' && fps.endsWith('%'))
     ) {
-      if (!this.framerates[fps]) this.framerates[fps] = new Framerate(fps)
+      if (!this.framerates[fps]) {
+        this.framerates[fps] = new Framerate(fps, this.clock.time)
+      }
       return this.framerates[fps].add({ callback, order: resolvedOrder, label })
     }
 
     console.warn('Tempus.add: fps is not a number or a string ending with "%"')
   }
 
+  private getQueue() {
+    if (this.queueRevision !== Framerate.revision) {
+      this.queue = Object.values(this.framerates)
+        .flatMap((framerate) =>
+          framerate.callbacks.map((entry) => ({ entry, framerate }))
+        )
+        .sort(
+          (a, b) => a.entry.order - b.entry.order || a.entry.uid - b.entry.uid
+        )
+      this.queueRevision = Framerate.revision
+    }
+
+    return this.queue
+  }
+
   private raf = (browserElapsed: number) => {
     if (!isClient) return
+
+    // Queue the next frame BEFORE running callbacks, so that:
+    // - pause() / restart() called from inside a callback cancel the frame
+    //   that is actually pending (rather than the one already running, which
+    //   left the loop alive and let a later play() start a second loop);
+    // - a callback that throws can't take the whole loop down with it. The
+    //   error still surfaces, but the next frame is already scheduled.
+    this.rafId = originalRAF(this.raf)
 
     this.clock.update(browserElapsed)
 
     const elapsed = this.clock.time
     const deltaTime = this.clock.deltaTime
 
-    this.fps = 1000 / deltaTime
+    // deltaTime is 0 on the first frame and on the first frame after play();
+    // keep the previous reading rather than reporting Infinity.
+    if (deltaTime) {
+      this.fps = 1000 / deltaTime
+    }
     this.frameStartTime = performance.now()
 
     this.state.time = elapsed
@@ -292,9 +358,27 @@ class TempusImpl {
     this.state.frame = this.frameCount
 
     const duration = stopwatch(() => {
+      // First let each fps bucket decide whether it is due this frame...
       for (const framerate of Object.values(this.framerates)) {
         framerate.raf(this.state)
       }
+
+      // ...then run the due callbacks of all buckets in one pass, in `order`.
+      for (const { entry, framerate } of this.getQueue()) {
+        // Skip buckets throttled out of this frame, and callbacks that were
+        // unsubscribed earlier in this same frame.
+        if (!framerate.due || !entry.active) continue
+
+        this.state.deltaTime = framerate.dueDeltaTime
+
+        const duration = stopwatch(() => {
+          entry.callback(this.state)
+        })
+
+        pushSample(entry.samples, duration)
+      }
+
+      this.state.deltaTime = deltaTime
     })
 
     if (deltaTime) {
@@ -302,8 +386,6 @@ class TempusImpl {
     }
 
     this.frameCount++
-
-    this.rafId = originalRAF(this.raf)
   }
 
   patch() {
@@ -320,13 +402,17 @@ class TempusImpl {
         // Snapshot then clear: callbacks that re-register during the flush
         // run NEXT frame, matching native one-shot rAF semantics (so a tight
         // requestAnimationFrame(loop) doesn't recurse synchronously forever).
-        const batch = Array.from(this.rafQueue.values())
-        this.rafQueue.clear()
+        // Swapping the map (rather than copying it) keeps the batch cancellable:
+        // Map iteration is live, so an entry deleted by cancelAnimationFrame
+        // before its turn is skipped, as the browser does.
+        const batch = this.rafQueue
+        this.rafQueue = new Map()
+        this.rafBatch = batch
 
         // Pass a performance.now()-comparable timestamp, as the browser does.
         const now = performance.now()
         const frame = this.frameCount
-        for (const callback of batch) {
+        for (const callback of batch.values()) {
           // Time each absorbed loop individually and attribute it to a stable
           // row keyed by callback identity, so tempus/profiler can break the
           // single shim slot back down into per-loop cost.
@@ -354,6 +440,7 @@ class TempusImpl {
           meta.lastFrame = frame
         }
 
+        this.rafBatch = undefined
         this.prunePatchEntries(frame)
       },
       { label: 'tempus' }
@@ -368,6 +455,7 @@ class TempusImpl {
 
     this.patchedCancelRAF = ((handle: number): void => {
       this.rafQueue.delete(handle)
+      this.rafBatch?.delete(handle)
     }) as typeof window.cancelAnimationFrame
     window.cancelAnimationFrame = this.patchedCancelRAF
   }
@@ -386,6 +474,13 @@ class TempusImpl {
 
     this.flushUnsubscribe?.()
     this.flushUnsubscribe = undefined
+
+    // Hand callbacks that are still waiting for their frame back to the
+    // native rAF. Dropping them would silently kill every loop that was
+    // absorbed while patched (they only reschedule themselves when they run).
+    for (const callback of this.rafQueue.values()) {
+      originalRAF(callback)
+    }
     this.rafQueue.clear()
     this.patchedRAF = undefined
     this.patchedCancelRAF = undefined
@@ -411,15 +506,14 @@ class TempusImpl {
   // every loop absorbed by Tempus.patch(), normalized to one shape. Samples
   // are copied so consumers can't mutate live state.
   inspect(): TempusCallbackInfo[] {
-    const added = Object.values(this.framerates).flatMap((framerate) =>
-      framerate.callbacks.map((callback) => ({
-        label: callback.label,
-        samples: callback.samples.slice(),
-        order: callback.order,
-        fps: framerate.fps,
-        source: 'add' as const,
-      }))
-    )
+    // In execution order.
+    const added = this.getQueue().map(({ entry, framerate }) => ({
+      label: entry.label,
+      samples: entry.samples.slice(),
+      order: entry.order,
+      fps: framerate.fps,
+      source: 'add' as const,
+    }))
 
     // Absorbed loops all run inside the single shim slot: every frame, never
     // skipped, no individual order.
