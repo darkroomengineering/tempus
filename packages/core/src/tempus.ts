@@ -84,8 +84,11 @@ class Framerate {
   due = false
   dueDeltaTime = 0
 
-  constructor(fps: number | string = Number.POSITIVE_INFINITY) {
+  // `now` is the clock time the bucket is created at, so the first deltaTime it
+  // reports is measured from its creation rather than from the loop's start.
+  constructor(fps: number | string = Number.POSITIVE_INFINITY, now = 0) {
     this.fps = fps
+    this.lastTickDate = now
   }
 
   get isRelativeFps() {
@@ -253,7 +256,9 @@ class TempusImpl {
     for (const framerate of Object.values(this.framerates)) {
       framerate.framesCount = 0
       framerate.time = 0
-      framerate.lastTickDate = performance.now()
+      // Same timeline as state.time (the clock's elapsed time), which
+      // clock.reset() below rewinds to 0. Not performance.now().
+      framerate.lastTickDate = 0
     }
 
     this.clock.reset()
@@ -298,7 +303,9 @@ class TempusImpl {
       typeof fps === 'number' ||
       (typeof fps === 'string' && fps.endsWith('%'))
     ) {
-      if (!this.framerates[fps]) this.framerates[fps] = new Framerate(fps)
+      if (!this.framerates[fps]) {
+        this.framerates[fps] = new Framerate(fps, this.clock.time)
+      }
       return this.framerates[fps].add({ callback, order: resolvedOrder, label })
     }
 
