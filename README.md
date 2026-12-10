@@ -292,7 +292,7 @@ Patches the native `requestAnimationFrame` to route every call through Tempus's 
 
 ### Tempus.unpatch()
 
-Restores the original native `requestAnimationFrame` and `cancelAnimationFrame`.
+Restores the original native `requestAnimationFrame` and `cancelAnimationFrame`. Callbacks still waiting for their frame are handed back to the native `requestAnimationFrame`, so loops absorbed while patched keep running.
 
 ### profiler(options)
 
