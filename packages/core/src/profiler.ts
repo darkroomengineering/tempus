@@ -218,6 +218,21 @@ function formatOrder(order: number) {
   return String(order)
 }
 
+// Labels are developer- or library-provided strings (options.label, or the
+// function name of a loop absorbed by patch()) and end up in innerHTML, so
+// escape them: a label like `<Hero> "parallax"` must render as text.
+const HTML_ESCAPES: Record<string, string> = {
+  '&': '&amp;',
+  '<': '&lt;',
+  '>': '&gt;',
+  '"': '&quot;',
+  "'": '&#39;',
+}
+
+function escapeHTML(value: string) {
+  return value.replace(/[&<>"']/g, (char) => HTML_ESCAPES[char] as string)
+}
+
 export function profiler(options: ProfilerOptions = {}): ProfilerHandle {
   if (!isClient) {
     // SSR-safe no-op so callers don't have to guard.
@@ -351,8 +366,9 @@ export function profiler(options: ProfilerOptions = {}): ProfilerHandle {
         // last frame, so the once-a-second readout stays stable instead of
         // latching onto a single spiky frame.
         const duration = average(entry.samples)
+        const label = escapeHTML(entry.label)
         return {
-          label: entry.source === 'patch' ? `${entry.label} ⟳` : entry.label,
+          label: entry.source === 'patch' ? `${label} ⟳` : label,
           duration,
           order: entry.order,
           throttled: entry.fps !== Number.POSITIVE_INFINITY,
@@ -410,7 +426,7 @@ export function profiler(options: ProfilerOptions = {}): ProfilerHandle {
           <span class="tempus-profiler-label">${e.label}</span>
           ${
             e.throttled
-              ? `<span class="tempus-profiler-badge">${e.fps}${
+              ? `<span class="tempus-profiler-badge">${escapeHTML(String(e.fps))}${
                   typeof e.fps === 'number' ? 'fps' : ''
                 }</span>`
               : ''
