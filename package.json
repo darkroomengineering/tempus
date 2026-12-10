@@ -41,12 +41,19 @@
     "publish:main": "bun publish",
     "publish:dev": "bun publish --tag dev"
   },
-  "files": ["dist"],
+  "files": [
+    "dist"
+  ],
   "repository": {
     "type": "git",
     "url": "git+https://github.com/darkroomengineering/tempus.git"
   },
-  "keywords": ["raf", "ticker", "framerate", "fps"],
+  "keywords": [
+    "raf",
+    "ticker",
+    "framerate",
+    "fps"
+  ],
   "author": "darkroom.engineering",
   "license": "MIT",
   "bugs": {
@@ -61,9 +68,9 @@
     "node": ">=18"
   },
   "devDependencies": {
-    "@biomejs/biome": "1.9.4",
-    "tsup": "^8.5.1",
-    "typescript": "^5.7.3"
+    "@biomejs/biome": "2.6.9",
+    "tsup": "^9.0.0",
+    "typescript": "^6.0.3"
   },
   "peerDependencies": {
     "react": ">=17.0.0"
@@ -73,7 +80,10 @@
       "optional": true
     }
   },
-  "workspaces": ["packages/*", "playground"],
+  "workspaces": [
+    "packages/*",
+    "playground"
+  ],
   "overrides": {
     "yaml": ">=2.8.3",
     "esbuild": ">=0.28.1"

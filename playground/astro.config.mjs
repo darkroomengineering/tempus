@@ -1,7 +1,6 @@
 import { fileURLToPath } from 'node:url'
-import { defineConfig } from 'astro/config'
-
 import react from '@astrojs/react'
+import { defineConfig } from 'astro/config'
 
 // Resolve the `tempus` package to its TypeScript source (not the built dist)
 // during playground dev. Vite doesn't watch node_modules, so importing the

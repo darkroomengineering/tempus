@@ -99,14 +99,14 @@ class Framerate {
   get maxFramesCount() {
     if (!this.isRelativeFps) return 1
 
-    // @ts-ignore
+    // @ts-expect-error
     return Math.max(1, Math.round(100 / Number(this.fps.replace('%', ''))))
   }
 
   get executionTime() {
     if (this.isRelativeFps) return 0
 
-    // @ts-ignore
+    // @ts-expect-error
     return 1000 / this.fps
   }
 
