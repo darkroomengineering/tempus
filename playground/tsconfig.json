@@ -3,7 +3,6 @@
   "compilerOptions": {
     "jsx": "react-jsx",
     "jsxImportSource": "react",
-    "baseUrl": ".",
     "paths": {
       "~/*": ["./*"],
       "tempus/profiler": ["../packages/core/profiler.ts"],

@@ -9,7 +9,7 @@ const { version } = JSON.parse(fs.readFileSync('./package.json', 'utf8'))
 if (!version.includes('-dev')) {
   const readme = fs.readFileSync(readmePath, 'utf8')
   const updatedReadme = readme.replace(
-    /\/tempus@([^\/]+)\//g,
+    /\/tempus@([^/]+)\//g,
     `/tempus@${version}/`
   )
 

@@ -21,6 +21,6 @@
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "tempus": "workspace:*",
-    "typescript": "^7.0.2"
+    "typescript": "^6.0.3"
   }
 }

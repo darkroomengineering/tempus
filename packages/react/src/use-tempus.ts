@@ -1,8 +1,8 @@
 'use client'
 
 import { useEffect, useRef } from 'react'
-import Tempus from 'tempus'
 import type { TempusCallback, TempusOptions } from 'tempus'
+import Tempus from 'tempus'
 
 function useTempus(callback: TempusCallback, options?: TempusOptions) {
   // avoid re-rendering when callback changes
