@@ -219,6 +219,9 @@ class TempusImpl {
   // patch() state
   private patched = false
   private rafQueue = new Map<number, FrameRequestCallback>()
+  // The batch being flushed this frame, kept reachable so cancelAnimationFrame
+  // can still drop a callback that is queued for this frame but hasn't run yet.
+  private rafBatch?: Map<number, FrameRequestCallback>
   private rafHandleId = 0
   private patchedRAF?: typeof window.requestAnimationFrame
   private patchedCancelRAF?: typeof window.cancelAnimationFrame
@@ -399,13 +402,17 @@ class TempusImpl {
         // Snapshot then clear: callbacks that re-register during the flush
         // run NEXT frame, matching native one-shot rAF semantics (so a tight
         // requestAnimationFrame(loop) doesn't recurse synchronously forever).
-        const batch = Array.from(this.rafQueue.values())
-        this.rafQueue.clear()
+        // Swapping the map (rather than copying it) keeps the batch cancellable:
+        // Map iteration is live, so an entry deleted by cancelAnimationFrame
+        // before its turn is skipped, as the browser does.
+        const batch = this.rafQueue
+        this.rafQueue = new Map()
+        this.rafBatch = batch
 
         // Pass a performance.now()-comparable timestamp, as the browser does.
         const now = performance.now()
         const frame = this.frameCount
-        for (const callback of batch) {
+        for (const callback of batch.values()) {
           // Time each absorbed loop individually and attribute it to a stable
           // row keyed by callback identity, so tempus/profiler can break the
           // single shim slot back down into per-loop cost.
@@ -433,6 +440,7 @@ class TempusImpl {
           meta.lastFrame = frame
         }
 
+        this.rafBatch = undefined
         this.prunePatchEntries(frame)
       },
       { label: 'tempus' }
@@ -447,6 +455,7 @@ class TempusImpl {
 
     this.patchedCancelRAF = ((handle: number): void => {
       this.rafQueue.delete(handle)
+      this.rafBatch?.delete(handle)
     }) as typeof window.cancelAnimationFrame
     window.cancelAnimationFrame = this.patchedCancelRAF
   }
