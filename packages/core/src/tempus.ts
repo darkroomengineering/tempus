@@ -63,6 +63,9 @@ class Framerate {
     uid: UID
     label: string
     samples: number[]
+    // Cleared by remove() so a callback unsubscribed mid-frame is skipped even
+    // though the frame is still iterating the array it used to be in.
+    active: boolean
   }[] = []
   fps: number | string
   time = 0
@@ -93,12 +96,20 @@ class Framerate {
   }
 
   dispatch(state: TempusState) {
-    for (let i = 0; i < this.callbacks.length; i++) {
+    // add() and remove() never mutate the array in place (they swap in a new
+    // one), so this reference is a stable snapshot for the whole frame even if
+    // a callback subscribes or unsubscribes while we iterate.
+    const callbacks = this.callbacks
+
+    for (const entry of callbacks) {
+      // Unsubscribed earlier in this same frame: don't run it again.
+      if (!entry.active) continue
+
       const duration = stopwatch(() => {
-        this.callbacks[i]?.callback(state)
+        entry.callback(state)
       })
 
-      pushSample(this.callbacks[i]!.samples, duration)
+      pushSample(entry.samples, duration)
     }
   }
 
@@ -150,14 +161,22 @@ class Framerate {
     }
 
     const uid = getUID()
-    this.callbacks.push({ callback, order, uid, label, samples: [] })
-    this.callbacks.sort((a, b) => a.order - b.order)
+    // Copy-on-write (see dispatch): a callback added mid-frame must not
+    // reshuffle the array the current frame is iterating.
+    this.callbacks = [
+      ...this.callbacks,
+      { callback, order, uid, label, samples: [], active: true },
+    ].sort((a, b) => a.order - b.order)
 
     return () => this.remove(uid)
   }
 
   remove(uid: UID) {
-    this.callbacks = this.callbacks.filter(({ uid: u }) => uid !== u)
+    this.callbacks = this.callbacks.filter((entry) => {
+      if (entry.uid !== uid) return true
+      entry.active = false
+      return false
+    })
   }
 }
 
