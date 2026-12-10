@@ -279,6 +279,14 @@ class TempusImpl {
   private raf = (browserElapsed: number) => {
     if (!isClient) return
 
+    // Queue the next frame BEFORE running callbacks, so that:
+    // - pause() / restart() called from inside a callback cancel the frame
+    //   that is actually pending (rather than the one already running, which
+    //   left the loop alive and let a later play() start a second loop);
+    // - a callback that throws can't take the whole loop down with it. The
+    //   error still surfaces, but the next frame is already scheduled.
+    this.rafId = originalRAF(this.raf)
+
     this.clock.update(browserElapsed)
 
     const elapsed = this.clock.time
@@ -302,8 +310,6 @@ class TempusImpl {
     }
 
     this.frameCount++
-
-    this.rafId = originalRAF(this.raf)
   }
 
   patch() {
