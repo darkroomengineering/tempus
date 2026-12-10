@@ -68,6 +68,10 @@ type CallbackEntry = {
 }
 
 class Framerate {
+  // Bumped on every add()/remove() in any bucket, so Tempus knows when its
+  // merged, order-sorted queue is out of date.
+  static revision = 0
+
   callbacks: CallbackEntry[] = []
   fps: number | string
   time = 0
@@ -163,6 +167,7 @@ class Framerate {
       ...this.callbacks,
       { callback, order, uid, label, samples: [], active: true },
     ].sort((a, b) => a.order - b.order)
+    Framerate.revision++
 
     return () => this.remove(uid)
   }
@@ -173,6 +178,7 @@ class Framerate {
       entry.active = false
       return false
     })
+    Framerate.revision++
   }
 }
 
@@ -190,7 +196,7 @@ class TempusImpl {
   // array is replaced, never mutated, so a frame in progress keeps iterating
   // a stable snapshot.
   private queue: { entry: CallbackEntry; framerate: Framerate }[] = []
-  private queueDirty = false
+  private queueRevision = Framerate.revision
 
   // Frame rate the per-callback `budget` is measured against. At 60fps the
   // budget is ~16.67ms; callbacks call `state.budget()` to see how much of it
@@ -293,25 +299,14 @@ class TempusImpl {
       (typeof fps === 'string' && fps.endsWith('%'))
     ) {
       if (!this.framerates[fps]) this.framerates[fps] = new Framerate(fps)
-      const remove = this.framerates[fps].add({
-        callback,
-        order: resolvedOrder,
-        label,
-      })
-      if (!remove) return
-
-      this.queueDirty = true
-      return () => {
-        remove()
-        this.queueDirty = true
-      }
+      return this.framerates[fps].add({ callback, order: resolvedOrder, label })
     }
 
     console.warn('Tempus.add: fps is not a number or a string ending with "%"')
   }
 
   private getQueue() {
-    if (this.queueDirty) {
+    if (this.queueRevision !== Framerate.revision) {
       this.queue = Object.values(this.framerates)
         .flatMap((framerate) =>
           framerate.callbacks.map((entry) => ({ entry, framerate }))
@@ -319,7 +314,7 @@ class TempusImpl {
         .sort(
           (a, b) => a.entry.order - b.entry.order || a.entry.uid - b.entry.uid
         )
-      this.queueDirty = false
+      this.queueRevision = Framerate.revision
     }
 
     return this.queue
