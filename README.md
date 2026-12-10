@@ -336,6 +336,13 @@ Other changes:
 - Gate optional or expensive work on `state.budget()` so it yields when the frame is full
 - Use Ping Pong technique for heavy computations running concurrently
 
+## AI Assistants
+
+This repo ships a [Tempus skill](./skills/tempus/SKILL.md) that teaches coding assistants how to set up Tempus, order callbacks, and wire Lenis, GSAP and Three.js to the shared loop.
+
+- **Codex and ChatGPT**: the repo is a plugin marketplace. Add it with `codex plugin marketplace add darkroomengineering/tempus`, then install the `tempus` plugin.
+- **Other agents** (Claude Code, Cursor, and anything that reads Agent Skills): copy `skills/tempus` into the agent's skills folder.
+
 ## License
 
 MIT © [darkroom.engineering](https://github.com/darkroomengineering)
