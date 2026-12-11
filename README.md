@@ -139,6 +139,23 @@ Tempus.add((state) => {
 
 Tune the target with `Tempus.targetFps` (default `60`). Note this is *frame-budget* idle — leftover time before the frame is over budget — not the browser's true post-paint idle. For genuine background work, prefer native `requestIdleCallback`.
 
+### Adaptive Quality
+
+Mark low-priority work with `adaptive` and Tempus degrades it for you when frames run over budget. It runs that callback every 2nd, 3rd or 4th frame it is due, then restores the full rate once there is headroom again. Other callbacks are never touched.
+
+```javascript
+// critical: always every frame
+Tempus.add(scroll)
+
+// decorative: may drop to a quarter of its rate under load
+Tempus.add(particles, { adaptive: true })
+
+// or set the floor yourself
+Tempus.add(background, { adaptive: { minFps: 30 } })
+```
+
+`deltaTime` covers the whole time since the callback last ran, so motion integrated with it stays correct, just choppier. Tempus steps down after a few frames over `high` and steps back up only after many frames where the *projected* cost one level up stays under `low`, so it doesn't flap between levels. Read the current level from `Tempus.adaptiveLevel`, and tune it with `Tempus.adaptive` (defaults `{ high: 0.9, low: 0.6, downFrames: 6, upFrames: 60 }`, thresholds as fractions of the frame budget). It only measures work run through Tempus, not the browser's own rendering.
+
 ### Ping Pong Technique
 
 `ping` and `pong` will alternate between each frame, but never during the same frame
@@ -246,6 +263,7 @@ Adds an animation callback to the loop.
   - `priority`: `number` - **Deprecated** alias for `order`
   - `fps`: `number | string` (default: Infinity) - Target frame rate. A number throttles to that absolute FPS; a string like `'50%'` runs at a fraction of the system frame rate
   - `label`: `string` - Optional name shown in `Tempus.inspect()` and the profiler overlay
+  - `adaptive`: `boolean | { minFps?: number }` - Let Tempus lower this callback's rate when frames run over budget (see [Adaptive Quality](#adaptive-quality))
 - **Returns**: `() => void` - Unsubscribe function
 
 ### Tempus.play()
@@ -267,6 +285,14 @@ Resets the clock's elapsed time to `0` and resumes the loop.
 ### Tempus.targetFps
 
 `number` (default: `60`). The frame rate `state.budget()` is measured against — the budget per frame is `1000 / Tempus.targetFps` ms.
+
+### Tempus.adaptive
+
+`{ high, low, downFrames, upFrames }` - Tuning for adaptive quality. `high` and `low` are fractions of the frame budget.
+
+### Tempus.adaptiveLevel
+
+`number` (read-only) - Current adaptive quality level. `0` means every adaptive callback runs at its full rate.
 
 ### Tempus.fps
 

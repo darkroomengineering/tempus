@@ -1,0 +1,76 @@
+#adaptive {
+  max-width: 720px;
+  margin: 48px auto;
+  padding: 0 24px;
+  font-family: monospace;
+}
+
+#adaptive h1 {
+  text-transform: uppercase;
+  margin: 0 0 8px;
+}
+
+#adaptive p {
+  margin: 0 0 24px;
+  opacity: 0.8;
+}
+
+.controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 24px;
+  align-items: end;
+  margin-bottom: 24px;
+}
+
+.controls label {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.controls .toggle {
+  flex-direction: row;
+  align-items: center;
+}
+
+.stats {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 12px;
+  margin: 0 0 24px;
+}
+
+.stats dt {
+  font-size: 11px;
+  opacity: 0.6;
+  text-transform: uppercase;
+}
+
+.stats dd {
+  margin: 0;
+  font-size: 18px;
+}
+
+.bar {
+  position: relative;
+  height: 16px;
+  border-radius: 8px;
+  background: rgb(127 127 127 / 0.2);
+  margin-bottom: 16px;
+}
+
+#bar-dot {
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+#particles {
+  display: block;
+  width: 100%;
+  height: 320px;
+  border-radius: 12px;
+  background: rgb(127 127 127 / 0.08);
+}
