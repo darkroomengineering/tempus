@@ -31,6 +31,8 @@
     "format": "biome format --write .",
     "check": "biome check .",
     "dev": "bun --filter playground dev",
+    "website:dev": "bun run --cwd website dev",
+    "website:build": "bun run --cwd website build",
     "dev:build": "tsup --watch",
     "readme": "node ./scripts/update-readme.js",
     "version:dev": "bun pm version prerelease --preid dev --force --no-git-tag-version",

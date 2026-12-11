@@ -1,0 +1,144 @@
+{
+  "$schema": "https://raw.githubusercontent.com/darkroomengineering/nulla/main/contracts/benchmark.schema.json",
+  "schemaVersion": "2.0",
+  "project": "tempus-website",
+  "nullaRevision": "9177ee2c46b9abd71d837f4f61abc01c58359fdf",
+  "builds": {
+    "local": {
+      "revision": "b03b8ca5fe2f3614cfe6e65727f7952e51ca1685",
+      "uncommittedChanges": true
+    }
+  },
+  "profiles": {
+    "reduced-desktop": {
+      "measuredAt": "2026-12-11T14:05:00Z",
+      "warmedUp": false,
+      "device": {
+        "floor": "Reduced tier, throttled browser",
+        "model": "Headless Chromium 158 on a cloud container, 4x CPU slowdown, 160 ms / 1.6 Mbps",
+        "kind": "throttled",
+        "os": "Linux"
+      },
+      "routes": {
+        "/": {
+          "cold": {
+            "local": {
+              "content": {
+                "mainContentVisible": {
+                  "median": 576,
+                  "min": 536,
+                  "max": 584,
+                  "runs": 5,
+                  "unit": "ms"
+                },
+                "layoutShift": {
+                  "value": 0,
+                  "unit": "score"
+                },
+                "compressedTransfer": {
+                  "value": 11064,
+                  "unit": "bytes"
+                },
+                "compressedJavaScript": {
+                  "value": 5231,
+                  "unit": "bytes"
+                },
+                "javaScriptExecution": {
+                  "median": 23.8,
+                  "min": 15.18,
+                  "max": 34.22,
+                  "runs": 5,
+                  "unit": "ms"
+                },
+                "requests": {
+                  "value": 4,
+                  "unit": "count"
+                },
+                "firstInteractionResponse": {
+                  "median": 16,
+                  "min": 8,
+                  "max": 64,
+                  "runs": 5,
+                  "unit": "ms"
+                }
+              },
+              "interactive": {
+                "scroll-story": {
+                  "frameTime": {
+                    "median": 16.8,
+                    "min": 16.7,
+                    "max": 16.8,
+                    "runs": 5,
+                    "percentile": 95,
+                    "unit": "ms"
+                  },
+                  "missedFrameRatio": {
+                    "median": 0.003,
+                    "min": 0,
+                    "max": 0.006,
+                    "runs": 5,
+                    "unit": "ratio"
+                  }
+                }
+              }
+            }
+          },
+          "warm": {
+            "local": {
+              "content": {
+                "mainContentVisible": {
+                  "median": 100,
+                  "min": 76,
+                  "max": 120,
+                  "runs": 5,
+                  "unit": "ms"
+                },
+                "layoutShift": {
+                  "value": 0,
+                  "unit": "score"
+                },
+                "compressedJavaScript": {
+                  "value": 5231,
+                  "unit": "bytes"
+                },
+                "javaScriptExecution": {
+                  "median": 13.8,
+                  "min": 8.36,
+                  "max": 23.06,
+                  "runs": 5,
+                  "unit": "ms"
+                },
+                "firstInteractionResponse": {
+                  "median": 16,
+                  "min": 8,
+                  "max": 16,
+                  "runs": 5,
+                  "unit": "ms"
+                }
+              },
+              "interactive": {
+                "scroll-story": {
+                  "frameTime": {
+                    "median": 16.7,
+                    "min": 16.7,
+                    "max": 16.8,
+                    "runs": 5,
+                    "percentile": 95,
+                    "unit": "ms"
+                  },
+                  "missedFrameRatio": {
+                    "median": 0.003,
+                    "min": 0,
+                    "max": 0.003,
+                    "runs": 5,
+                    "unit": "ratio"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

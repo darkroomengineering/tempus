@@ -1,0 +1,10 @@
+{
+  "name": "tempus-website",
+  "private": true,
+  "type": "module",
+  "sideEffects": true,
+  "scripts": {
+    "dev": "bun --port 4321 ./index.html",
+    "build": "bun build ./index.html --outdir ./dist --minify --splitting && cp -R ./static/. ./dist/"
+  }
+}
