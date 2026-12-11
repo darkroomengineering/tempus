@@ -1,5 +1,5 @@
-// Sparks thrown off the highlighted callback in the recording while the page
-// scrolls.
+// Sparks thrown off the timer: a stream from the split being replayed while the
+// page scrolls, and a gold burst when a split beats its best.
 //
 // The simulation is a Tempus callback throttled to `fps: 30` (label
 // `particles`); `render` draws it every frame through drawParticles(),
@@ -11,17 +11,15 @@
 // nothing. A dead particle has life <= 0 and its slot is reused.
 
 import Tempus from 'tempus'
-import { instrument } from './frame'
 import { reducedMotion, wake } from './loop'
 import { scroll } from './scroll'
+import { instrument } from './timer'
 
 const MAX = 384
 const GRAVITY = 900 // px/s²
 const DRAG = 1.6 // 1/s
 const PER_PX = 0.09 // sparks per px scrolled
 const MAX_PER_STEP = 28
-// Canvas reaches this far below the header so sparks can fall over the page.
-const SPILL = 160
 
 const px = new Float32Array(MAX) // position at the previous step
 const py = new Float32Array(MAX)
@@ -31,6 +29,7 @@ const vx = new Float32Array(MAX)
 const vy = new Float32Array(MAX)
 const life = new Float32Array(MAX) // seconds left
 const span = new Float32Array(MAX) // seconds at birth
+const gold = new Uint8Array(MAX) // 1 for a best-split spark
 
 let alive = 0
 let cursor = 0
@@ -46,14 +45,17 @@ header.append(canvas)
 const ctx = canvas.getContext('2d') as CanvasRenderingContext2D
 let dpr = 1
 let hot = '#ff4f00'
+let goldColor = '#ffc53d'
 
+// The canvas is sized in CSS: the panel, plus a spill below it on a phone so
+// sparks can fall over the page.
 function fit() {
   dpr = Math.min(window.devicePixelRatio || 1, 2)
-  const w = header.clientWidth
-  const h = header.clientHeight + SPILL
-  canvas.width = Math.round(w * dpr)
-  canvas.height = Math.round(h * dpr)
-  hot = getComputedStyle(header).getPropertyValue('--hot').trim() || hot
+  canvas.width = Math.round(canvas.clientWidth * dpr)
+  canvas.height = Math.round(canvas.clientHeight * dpr)
+  const style = getComputedStyle(header)
+  hot = style.getPropertyValue('--hot').trim() || hot
+  goldColor = style.getPropertyValue('--gold').trim() || goldColor
   cleared = false
 }
 const resizeObserver = new ResizeObserver(fit)
@@ -71,7 +73,27 @@ function emit(count: number, direction: number) {
     vx[i] = -direction * (60 + Math.random() * 260) + (Math.random() - 0.5) * 80
     vy[i] = -(80 + Math.random() * 340)
     span[i] = life[i] = 0.45 + Math.random() * 0.7
+    gold[i] = 0
   }
+}
+
+// A small gold burst at (x0, y0), in the panel's coordinates.
+export function burst(x0: number, y0: number) {
+  if (reducedMotion.matches) return
+  for (let n = 0; n < 14; n++) {
+    const i = cursor
+    cursor = (cursor + 1) % MAX
+    if (life[i]! <= 0) alive++
+    const angle = Math.random() * Math.PI * 2
+    const speed = 60 + Math.random() * 200
+    x[i] = px[i] = x0
+    y[i] = py[i] = y0
+    vx[i] = Math.cos(angle) * speed
+    vy[i] = Math.sin(angle) * speed - 140
+    span[i] = life[i] = 0.5 + Math.random() * 0.5
+    gold[i] = 1
+  }
+  wake()
 }
 
 Tempus.add(
@@ -125,10 +147,14 @@ export function drawParticles(time: number) {
   const a = Math.min(1, Math.max(0, (time - lastStep) / stepMs))
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
   ctx.clearRect(0, 0, canvas.width, canvas.height)
-  ctx.fillStyle = hot
+  let color = -1
   for (let i = 0; i < MAX; i++) {
     const l = life[i]!
     if (l <= 0) continue
+    if (gold[i] !== color) {
+      color = gold[i]!
+      ctx.fillStyle = color ? goldColor : hot
+    }
     const k = l / span[i]!
     ctx.globalAlpha = k
     const size = 1.5 + k * 2
