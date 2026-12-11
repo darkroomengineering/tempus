@@ -9,5 +9,13 @@
   "homepage": "https://github.com/darkroomengineering/tempus",
   "repository": "https://github.com/darkroomengineering/tempus",
   "license": "MIT",
-  "keywords": ["tempus", "requestanimationframe", "raf", "animation", "performance", "lenis", "gsap"]
+  "keywords": [
+    "tempus",
+    "requestanimationframe",
+    "raf",
+    "animation",
+    "performance",
+    "lenis",
+    "gsap"
+  ]
 }
