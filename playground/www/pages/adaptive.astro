@@ -1,0 +1,44 @@
+---
+import '~/adaptive/style.css'
+import Layout from '../layouts/Layout.astro'
+---
+
+<Layout title="tempus · adaptive quality">
+  <div id="adaptive">
+    <header>
+      <h1>Adaptive quality</h1>
+      <p>
+        The top bar runs a plain callback: it never drops. The particles run in
+        a callback added with <code>adaptive: true</code>: push the load past the
+        frame budget and Tempus runs it every 2nd, 3rd or 4th frame, then
+        restores it once there is headroom again.
+      </p>
+    </header>
+
+    <div class="controls">
+      <label>
+        Critical load <output id="load-out">0 ms</output>
+        <input id="load" type="range" min="0" max="20" step="0.5" value="0" />
+      </label>
+      <label>
+        Particles cost <output id="cost-out">6 ms</output>
+        <input id="cost" type="range" min="0" max="20" step="0.5" value="6" />
+      </label>
+      <label class="toggle">
+        <input id="enabled" type="checkbox" checked />
+        Adaptive
+      </label>
+    </div>
+
+    <dl class="stats">
+      <div><dt>Level</dt><dd id="level">0</dd></div>
+      <div><dt>Particles run</dt><dd id="divisor">every frame</dd></div>
+      <div><dt>Work, all running</dt><dd id="work">0 ms</dd></div>
+      <div><dt>Display</dt><dd id="fps">0 fps</dd></div>
+    </dl>
+
+    <div class="bar"><div id="bar-dot"></div></div>
+    <canvas id="particles"></canvas>
+  </div>
+  <script src="../../adaptive/main.ts"></script>
+</Layout>
