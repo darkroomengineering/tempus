@@ -70,7 +70,7 @@
     "node": ">=18"
   },
   "devDependencies": {
-    "@biomejs/biome": "2.6.9",
+    "@biomejs/biome": "2.6.10",
     "tsup": "^9.0.0",
     "typescript": "^6.0.3"
   },
