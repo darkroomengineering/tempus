@@ -1,0 +1,100 @@
+{
+  "$schema": "https://raw.githubusercontent.com/darkroomengineering/nulla/main/contracts/budgets.schema.json",
+  "schemaVersion": "2.0",
+  "project": "tempus-website",
+  "status": "draft",
+  "deviceProfiles": {
+    "reduced-desktop": {
+      "name": "Reduced-tier browser, throttled Chromium at 1280x860",
+      "tier": "reduced",
+      "throttling": {
+        "cpuSlowdownMultiplier": 4,
+        "network": {
+          "latencyMs": 160,
+          "downloadKbps": 1600,
+          "uploadKbps": 750
+        }
+      }
+    }
+  },
+  "routes": {
+    "/": {
+      "reduced-desktop": {
+        "cold": {
+          "content": {
+            "mainContentVisible": {
+              "limit": 900,
+              "unit": "ms"
+            },
+            "layoutShift": {
+              "limit": 0.02,
+              "unit": "score"
+            },
+            "compressedJavaScript": {
+              "limit": 8000,
+              "unit": "bytes"
+            },
+            "javaScriptExecution": {
+              "limit": 60,
+              "unit": "ms"
+            },
+            "firstInteractionResponse": {
+              "limit": 150,
+              "unit": "ms"
+            }
+          },
+          "interactive": {
+            "scroll-story": {
+              "frameTime": {
+                "limit": 17.5,
+                "unit": "ms",
+                "percentile": 95
+              },
+              "missedFrameRatio": {
+                "limit": 0.02,
+                "unit": "ratio"
+              }
+            }
+          }
+        },
+        "warm": {
+          "content": {
+            "mainContentVisible": {
+              "limit": 400,
+              "unit": "ms"
+            },
+            "layoutShift": {
+              "limit": 0.02,
+              "unit": "score"
+            },
+            "compressedJavaScript": {
+              "limit": 8000,
+              "unit": "bytes"
+            },
+            "javaScriptExecution": {
+              "limit": 45,
+              "unit": "ms"
+            },
+            "firstInteractionResponse": {
+              "limit": 120,
+              "unit": "ms"
+            }
+          },
+          "interactive": {
+            "scroll-story": {
+              "frameTime": {
+                "limit": 17.5,
+                "unit": "ms",
+                "percentile": 95
+              },
+              "missedFrameRatio": {
+                "limit": 0.02,
+                "unit": "ratio"
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

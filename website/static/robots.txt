@@ -1,0 +1,5 @@
+# PLACEHOLDER origin: replace tempus.example before launch.
+User-agent: *
+Allow: /
+
+Sitemap: https://tempus.example/sitemap.xml

@@ -1,0 +1,14 @@
+# Tempus
+
+> Tempus is a requestAnimationFrame manager for JavaScript. It merges every rAF callback into one ordered loop, with per-callback frame rates, a live frame budget, rAF patching for third-party code, a React hook and a live profiler overlay. Zero dependencies, MIT licensed, made by darkroom.engineering.
+
+## Docs
+
+- [README](https://raw.githubusercontent.com/darkroomengineering/tempus/main/README.md): install, API reference, order, fps, budget(), patch(), profiler and integrations
+- [React bindings](https://raw.githubusercontent.com/darkroomengineering/tempus/main/packages/react/README.md): useTempus and ReactTempus
+- [Agent skill](https://raw.githubusercontent.com/darkroomengineering/tempus/main/skills/tempus/SKILL.md): how to use Tempus in an app
+
+## Package
+
+- [npm](https://www.npmjs.com/package/tempus)
+- [Source](https://github.com/darkroomengineering/tempus)

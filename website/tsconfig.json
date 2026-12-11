@@ -1,0 +1,13 @@
+{
+  "extends": "../tsconfig.json",
+  "include": ["src"],
+  "compilerOptions": {
+    "rootDir": "..",
+    "noEmit": true,
+    "declaration": false,
+    "paths": {
+      "tempus": ["../packages/core/index.ts"],
+      "tempus/profiler": ["../packages/core/profiler.ts"]
+    }
+  }
+}

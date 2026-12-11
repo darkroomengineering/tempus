@@ -1,0 +1,608 @@
+/* Tempus landing: "Sixteen milliseconds".
+   The page is one frame in slow motion. The sticky instrument at the top is a
+   0 to 16.67 ms scale; each .step section below fills its own segments of it.
+   Segment fills are scroll-driven CSS animations (compositor) where supported;
+   main.ts writes the same transforms from the Tempus loop everywhere else.
+   Invariant: .seg order in index.html is the frame's execution order, and each
+   .seg[data-step] must have a matching section.step[data-step]. */
+
+@layer base, layout, parts, motion;
+
+@layer base {
+  :root {
+    color-scheme: light dark;
+    --bg: light-dark(#e9eaec, #141517);
+    --ink: light-dark(#111214, #e9eaec);
+    --mute: light-dark(#4e5056, #a3a5ab);
+    --line: light-dark(#c4c6cb, #34363c);
+    --panel: light-dark(#f4f4f5, #1c1d20);
+    --grey: light-dark(#7c7e85, #6d6f76);
+    --hot: #ff4f00;
+    --gutter: max(5vw, 16px);
+    --inst-h: 168px;
+    --sans:
+      "Geist", "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI",
+      sans-serif;
+    --mono: "Geist Mono", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  }
+
+  *,
+  *::before,
+  *::after {
+    box-sizing: border-box;
+    min-width: 0;
+  }
+
+  html {
+    scroll-padding-top: calc(var(--inst-h) + 16px);
+    -webkit-text-size-adjust: 100%;
+  }
+
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--ink);
+    font: 17px / 1.55 var(--sans);
+    overflow-x: clip;
+  }
+
+  a {
+    color: inherit;
+    text-underline-offset: 0.2em;
+  }
+
+  a:focus-visible,
+  button:focus-visible {
+    outline: 2px solid var(--ink);
+    outline-offset: 3px;
+  }
+
+  h1,
+  h2,
+  h3 {
+    margin: 0;
+    font-weight: 800;
+    letter-spacing: -0.035em;
+    line-height: 1.02;
+    text-wrap: balance;
+  }
+
+  h1 {
+    font-size: clamp(44px, 7.4vw, 112px);
+    max-width: 13ch;
+  }
+
+  h2 {
+    font-size: clamp(32px, 4.2vw, 56px);
+    max-width: 16ch;
+  }
+
+  h3 {
+    font-size: 17px;
+    letter-spacing: -0.01em;
+    margin-bottom: 10px;
+  }
+
+  p {
+    margin: 0;
+    max-width: 62ch;
+  }
+
+  code {
+    font: 500 0.88em / 1.5 var(--mono);
+  }
+
+  pre {
+    margin: 0;
+    padding: 18px 20px;
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    overflow-x: auto;
+    font-size: 15px;
+  }
+
+  .vh {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+}
+
+@layer layout {
+  .skip {
+    position: fixed;
+    left: 16px;
+    top: 16px;
+    z-index: 10;
+    padding: 12px 16px;
+    background: var(--ink);
+    color: var(--bg);
+    transform: translateY(-200%);
+  }
+
+  .skip:focus {
+    transform: none;
+  }
+
+  .instrument {
+    position: sticky;
+    top: 0;
+    z-index: 5;
+    background: var(--bg);
+    border-bottom: 1px solid var(--line);
+    padding: 10px var(--gutter) 14px;
+  }
+
+  .nav {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 16px;
+  }
+
+  .nav ul {
+    display: flex;
+    gap: 4px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .nav a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    padding: 0 10px;
+    text-decoration: none;
+    font-weight: 500;
+  }
+
+  .nav .mark {
+    padding-left: 0;
+    font-weight: 800;
+    letter-spacing: -0.03em;
+    font-size: 20px;
+  }
+
+  main > .hero,
+  .step,
+  .band {
+    padding-left: var(--gutter);
+    padding-right: var(--gutter);
+  }
+
+  .hero {
+    min-height: calc(100svh - var(--inst-h));
+    display: grid;
+    align-content: center;
+    gap: 28px;
+    padding-block: 48px 72px;
+  }
+
+  .lede {
+    font-size: clamp(18px, 1.6vw, 21px);
+    color: var(--mute);
+    max-width: 56ch;
+  }
+
+  .cta {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px 24px;
+    align-items: center;
+  }
+
+  .step {
+    border-top: 1px solid var(--line);
+    padding-block: 56px;
+  }
+
+  .step[data-step="order"] {
+    min-height: 160svh;
+  }
+
+  .step[data-step="fps"],
+  .step[data-step="patch"],
+  .step[data-step="budget"] {
+    min-height: 120svh;
+  }
+
+  .step[data-step="present"] {
+    min-height: 80svh;
+  }
+
+  .copy-col {
+    position: sticky;
+    top: calc(var(--inst-h) + 40px);
+    display: grid;
+    gap: 22px;
+    max-width: 720px;
+  }
+
+  .band {
+    padding-block: clamp(56px, 8vw, 112px);
+    border-top: 1px solid var(--line);
+    display: grid;
+    gap: 24px;
+  }
+
+  .cols {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr));
+    gap: 24px 40px;
+  }
+
+  .foot {
+    gap: 8px;
+    color: var(--mute);
+    font-size: 15px;
+  }
+}
+
+@layer parts {
+  .gauge {
+    margin-top: 2px;
+  }
+
+  .readout {
+    display: flex;
+    align-items: baseline;
+    flex-wrap: wrap;
+    gap: 0 14px;
+    margin-bottom: 10px;
+    font-variant-numeric: tabular-nums;
+    max-width: none;
+  }
+
+  #ms {
+    font-weight: 800;
+    font-size: clamp(34px, 4.4vw, 56px);
+    letter-spacing: -0.04em;
+    line-height: 1;
+  }
+
+  .readout small {
+    font-weight: 800;
+    font-size: clamp(18px, 2vw, 26px);
+    margin-left: -10px;
+  }
+
+  .now {
+    font: 500 14px var(--mono);
+    color: var(--mute);
+  }
+
+  .bar {
+    display: flex;
+    height: 30px;
+    border: 1px solid var(--ink);
+  }
+
+  .seg {
+    position: relative;
+    flex: var(--ms, 1) 1 0;
+    overflow-x: clip;
+    overflow-y: visible;
+  }
+
+  .seg + .seg {
+    border-left: 1px solid color-mix(in oklch, var(--bg) 70%, transparent);
+  }
+
+  .seg > i {
+    position: absolute;
+    inset: 0;
+    background: var(--ink);
+    transform: translateX(-100%);
+    will-change: transform;
+  }
+
+  /* The playhead: the leading edge of whichever fill is moving. */
+  .seg > i::after {
+    content: "";
+    position: absolute;
+    right: -1px;
+    top: 0;
+    bottom: 0;
+    width: 3px;
+    background: var(--hot);
+    opacity: var(--edge, 0);
+  }
+
+  .seg.grey > i {
+    background: var(--grey);
+  }
+
+  .seg.hatch > i {
+    background: repeating-linear-gradient(
+      -45deg,
+      var(--ink) 0 2px,
+      transparent 2px 6px
+    );
+  }
+
+  .seg.hatch.light > i {
+    background: repeating-linear-gradient(
+      -45deg,
+      var(--mute) 0 1px,
+      transparent 1px 6px
+    );
+  }
+
+  .seg.free > i {
+    background: transparent;
+  }
+
+  /* Labels hang under the bar on wide screens only; narrow screens name the
+     active callback next to the readout instead (#now). */
+  .seg > b {
+    display: none;
+  }
+
+  .ticks {
+    height: 8px;
+    background: repeating-linear-gradient(
+      to right,
+      var(--mute) 0 1px,
+      transparent 1px calc(100% / 16.67)
+    );
+    mask: linear-gradient(#000 0 0) top / 100% 5px no-repeat;
+  }
+
+  .copy {
+    display: inline-flex;
+    align-items: center;
+    gap: 16px;
+    min-height: 52px;
+    padding: 0 8px 0 18px;
+    border: 1px solid var(--ink);
+    border-radius: 10px;
+    background: var(--ink);
+    color: var(--bg);
+    cursor: pointer;
+    font: inherit;
+  }
+
+  .copy code {
+    font-size: 16px;
+  }
+
+  .copy-state {
+    padding: 6px 10px;
+    border-radius: 6px;
+    background: var(--bg);
+    color: var(--ink);
+    font-size: 14px;
+    font-weight: 500;
+  }
+
+  .link {
+    font-weight: 500;
+    min-height: 44px;
+    display: inline-flex;
+    align-items: center;
+  }
+
+  .btn {
+    justify-self: start;
+    min-height: 44px;
+    padding: 0 18px;
+    border: 1px solid var(--ink);
+    border-radius: 10px;
+    background: transparent;
+    color: var(--ink);
+    cursor: pointer;
+    font: 500 15px var(--mono);
+  }
+
+  .btn[aria-pressed="true"] {
+    background: var(--ink);
+    color: var(--bg);
+  }
+
+  .rates {
+    margin: 0;
+    display: grid;
+    gap: 10px;
+  }
+
+  .track {
+    position: relative;
+    height: 36px;
+    border-bottom: 1px solid var(--line);
+  }
+
+  .tl {
+    position: absolute;
+    right: 0;
+    bottom: 6px;
+    font: 500 13px var(--mono);
+    color: var(--mute);
+  }
+
+  .dot {
+    position: absolute;
+    left: 0;
+    bottom: 6px;
+    width: 18px;
+    height: 18px;
+    border-radius: 50%;
+    background: var(--ink);
+    will-change: transform;
+  }
+
+  .rates figcaption,
+  .patch-state {
+    font-size: 15px;
+    color: var(--mute);
+  }
+
+  .patch {
+    margin: 0;
+    display: flex;
+    gap: 24px;
+    align-items: center;
+  }
+
+  .patch > div {
+    display: grid;
+    gap: 14px;
+  }
+
+  .dial {
+    flex: none;
+    position: relative;
+    width: 96px;
+    height: 96px;
+    border-radius: 50%;
+    border: 2px solid var(--ink);
+  }
+
+  .dial > span {
+    position: absolute;
+    left: calc(50% - 1.5px);
+    top: 8px;
+    width: 3px;
+    height: 40px;
+    background: var(--ink);
+    transform-origin: 50% 40px;
+    will-change: transform;
+  }
+
+  .patch[data-patched] .dial > span {
+    background: var(--hot);
+  }
+
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    font-variant-numeric: tabular-nums;
+  }
+
+  th,
+  td {
+    text-align: left;
+    padding: 10px 12px 10px 0;
+    border-bottom: 1px solid var(--line);
+    white-space: nowrap;
+  }
+
+  th {
+    font-weight: 500;
+    color: var(--mute);
+    font-size: 14px;
+  }
+
+  td:first-child {
+    font-family: var(--mono);
+    font-size: 15px;
+  }
+
+  .num {
+    text-align: right;
+  }
+
+  .scroll {
+    overflow-x: auto;
+  }
+
+  .plain {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .plain a {
+    display: inline-flex;
+    min-height: 44px;
+    align-items: center;
+    font-weight: 500;
+  }
+
+  @media (width >= 900px) {
+    :root {
+      --inst-h: 200px;
+    }
+
+    .seg > b {
+      display: block;
+      position: absolute;
+      top: calc(100% + 14px);
+      left: 4px;
+      font: 500 12px / 1.3 var(--mono);
+      white-space: nowrap;
+    }
+
+    .seg > b em {
+      display: block;
+      font-style: normal;
+      color: var(--mute);
+    }
+
+    .ticks {
+      margin-bottom: 34px;
+    }
+  }
+
+  @media (width < 600px) {
+    th,
+    td {
+      padding-right: 10px;
+      font-size: 14px;
+    }
+
+    .patch {
+      flex-direction: column;
+      align-items: flex-start;
+    }
+
+    pre {
+      font-size: 13px;
+    }
+  }
+}
+
+/* Scroll-driven fills. main.ts sets --a/--b (percent of the document scroll)
+   on each .seg from measured section positions, and adds .sd to <html> only
+   when the engine supports scroll() timelines. */
+@layer motion {
+  @keyframes fill {
+    from {
+      transform: translateX(-100%);
+    }
+    to {
+      transform: translateX(0);
+    }
+  }
+
+  /* Visible only while its own fill is moving. */
+  @keyframes edge {
+    from,
+    to {
+      opacity: 0;
+    }
+    0.5%,
+    99.5% {
+      opacity: 1;
+    }
+  }
+
+  @supports (animation-timeline: scroll()) {
+    .sd .seg > i {
+      animation: fill linear both;
+      animation-timeline: scroll(root block);
+      animation-range: var(--a, 0%) var(--b, 0%);
+    }
+
+    .sd .seg > i::after {
+      opacity: 1;
+      animation: edge linear both;
+      animation-timeline: scroll(root block);
+      animation-range: var(--a, 0%) var(--b, 0%);
+    }
+  }
+}

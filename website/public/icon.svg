@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-labelledby="t">
+  <title id="t">Tempus</title>
+  <rect width="512" height="512" fill="#000"/>
+  <circle cx="256" cy="256" r="150" fill="none" stroke="#fff" stroke-width="36" stroke-linecap="round" stroke-dasharray="820 1000" transform="rotate(-90 256 256)"/>
+  <circle cx="256" cy="106" r="34" fill="#fff"/>
+  <path d="M256 256 L256 196" stroke="#fff" stroke-width="36" stroke-linecap="round"/>
+  <path d="M256 256 L316 296" stroke="#fff" stroke-width="36" stroke-linecap="round"/>
+</svg>
