@@ -1,4 +1,5 @@
-// Sparks thrown off the instrument's playhead while the page scrolls.
+// Sparks thrown off the highlighted callback in the recording while the page
+// scrolls.
 //
 // The simulation is a Tempus callback throttled to `fps: 30` (label
 // `particles`); `render` draws it every frame through drawParticles(),

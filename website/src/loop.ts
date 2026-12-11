@@ -11,10 +11,19 @@ const IDLE_FRAMES = 30
 
 let quietFrames = 0
 let holds = 0
+const sleepListeners: ((asleep: boolean) => void)[] = []
+
+// Called with true when the loop pauses itself, and false when it wakes.
+export function onSleep(listener: (asleep: boolean) => void) {
+  sleepListeners.push(listener)
+}
 
 export function wake() {
   quietFrames = 0
-  if (!Tempus.isPlaying) Tempus.play()
+  if (!Tempus.isPlaying) {
+    Tempus.play()
+    for (const listener of sleepListeners) listener(false)
+  }
 }
 
 // Keep the loop alive until the returned release() is called, e.g. while an
@@ -34,7 +43,10 @@ export function hold() {
 Tempus.add(
   () => {
     if (holds > 0) return
-    if (++quietFrames > IDLE_FRAMES) Tempus.pause()
+    if (++quietFrames > IDLE_FRAMES) {
+      Tempus.pause()
+      for (const listener of sleepListeners) listener(true)
+    }
   },
   { order: Number.POSITIVE_INFINITY, label: 'sleep' }
 )

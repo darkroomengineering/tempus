@@ -1,12 +1,10 @@
-/* Tempus landing: "Sixteen milliseconds".
-   The page is one frame in slow motion. The sticky instrument at the top is a
-   0 to 16.67 ms scale; each .step section below fills its own segments of it.
-   Segment fills are scroll-driven CSS animations (compositor) where supported;
-   main.ts writes the same transforms from the Tempus loop everywhere else.
-   Invariant: .seg order in index.html is the frame's execution order, and each
-   .seg[data-step] must have a matching section.step[data-step]. */
+/* Tempus landing: the page profiles itself.
+   The sticky header is a live recording (frame.ts): the 16.67 ms frame with
+   this page's script time as a sliver, magnified into one block per callback.
+   Each .step section highlights the callbacks it is about.
+   Invariant: every section.step[data-step] has an entry in STEPS in frame.ts. */
 
-@layer base, layout, parts, motion;
+@layer base, layout, parts;
 
 @layer base {
   :root {
@@ -19,7 +17,7 @@
     --grey: light-dark(#7c7e85, #6d6f76);
     --hot: #ff4f00;
     --gutter: max(5vw, 16px);
-    --inst-h: 168px;
+    --inst-h: 238px;
     --sans:
       "Geist", "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI",
       sans-serif;
@@ -287,81 +285,11 @@
     color: var(--mute);
   }
 
-  .bar {
-    display: flex;
-    height: 30px;
-    border: 1px solid var(--ink);
-  }
-
-  .seg {
-    position: relative;
-    flex: var(--ms, 1) 1 0;
-    overflow-x: clip;
-    overflow-y: visible;
-  }
-
-  .seg + .seg {
-    border-left: 1px solid color-mix(in oklch, var(--bg) 70%, transparent);
-  }
-
-  .seg > i {
-    position: absolute;
-    inset: 0;
-    background: var(--ink);
-    transform: translateX(-100%);
-    will-change: transform;
-  }
-
-  /* The playhead: the leading edge of whichever fill is moving. */
-  .seg > i::after {
-    content: "";
-    position: absolute;
-    right: -1px;
-    top: 0;
-    bottom: 0;
-    width: 3px;
-    background: var(--hot);
-    opacity: var(--edge, 0);
-  }
-
-  .seg.grey > i {
-    background: var(--grey);
-  }
-
-  .seg.hatch > i {
-    background: repeating-linear-gradient(
-      -45deg,
-      var(--ink) 0 2px,
-      transparent 2px 6px
-    );
-  }
-
-  .seg.hatch.light > i {
-    background: repeating-linear-gradient(
-      -45deg,
-      var(--mute) 0 1px,
-      transparent 1px 6px
-    );
-  }
-
-  .seg.free > i {
-    background: transparent;
-  }
-
-  /* Labels hang under the bar on wide screens only; narrow screens name the
-     active callback next to the readout instead (#now). */
-  .seg > b {
-    display: none;
-  }
-
-  .ticks {
-    height: 8px;
-    background: repeating-linear-gradient(
-      to right,
-      var(--mute) 0 1px,
-      transparent 1px calc(100% / 16.67)
-    );
-    mask: linear-gradient(#000 0 0) top / 100% 5px no-repeat;
+  /* frame.ts sets the height from its row constants. */
+  #profile {
+    display: block;
+    width: 100%;
+    height: 98px;
   }
 
   .copy {
@@ -535,31 +463,6 @@
     font-weight: 500;
   }
 
-  @media (width >= 900px) {
-    :root {
-      --inst-h: 200px;
-    }
-
-    .seg > b {
-      display: block;
-      position: absolute;
-      top: calc(100% + 14px);
-      left: 4px;
-      font: 500 12px / 1.3 var(--mono);
-      white-space: nowrap;
-    }
-
-    .seg > b em {
-      display: block;
-      font-style: normal;
-      color: var(--mute);
-    }
-
-    .ticks {
-      margin-bottom: 34px;
-    }
-  }
-
   @media (width < 600px) {
     th,
     td {
@@ -574,47 +477,6 @@
 
     pre {
       font-size: 13px;
-    }
-  }
-}
-
-/* Scroll-driven fills. main.ts sets --a/--b (percent of the document scroll)
-   on each .seg from measured section positions, and adds .sd to <html> only
-   when the engine supports scroll() timelines. */
-@layer motion {
-  @keyframes fill {
-    from {
-      transform: translateX(-100%);
-    }
-    to {
-      transform: translateX(0);
-    }
-  }
-
-  /* Visible only while its own fill is moving. */
-  @keyframes edge {
-    from,
-    to {
-      opacity: 0;
-    }
-    0.5%,
-    99.5% {
-      opacity: 1;
-    }
-  }
-
-  @supports (animation-timeline: scroll()) {
-    .sd .seg > i {
-      animation: fill linear both;
-      animation-timeline: scroll(root block);
-      animation-range: var(--a, 0%) var(--b, 0%);
-    }
-
-    .sd .seg > i::after {
-      opacity: 1;
-      animation: edge linear both;
-      animation-timeline: scroll(root block);
-      animation-range: var(--a, 0%) var(--b, 0%);
     }
   }
 }

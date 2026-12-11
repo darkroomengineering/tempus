@@ -1,8 +1,9 @@
 # Tempus website
 
-The landing page for Tempus: "Sixteen milliseconds". The page is one frame in
-slow motion; scrolling moves a playhead across a 0 to 16.67 ms scale while each
-section fills its callback's slot. Built to [Nulla](https://github.com/darkroomengineering/nulla):
+The landing page for Tempus: the page profiles itself. The sticky header is a
+live recording of this page's own Tempus callbacks, measured with
+`Tempus.inspect()` against the 16.67 ms frame, and each section lights up the
+callbacks it is about. Built to [Nulla](https://github.com/darkroomengineering/nulla):
 static HTML, CSS and a few KB of project-owned TypeScript, no framework at
 runtime. The only library code shipped is Tempus itself, from this repository.
 
@@ -13,14 +14,18 @@ bun run website:build   # static output in website/dist
 
 ## How it works
 
-- `index.html` holds all content. `.seg[data-step]` in the instrument are the
-  frame's callbacks in execution order, sized by `data-ms` / `--ms`. Each
-  `section.step[data-step]` fills the segments with the same name.
-- `src/frame.ts` measures each step's scroll range on resize (never inside the
-  loop) and splits it across its segments by `data-ms`. Where the engine has
-  scroll-driven animations it writes those ranges as `--a`/`--b` and CSS runs
-  the fills on the compositor; otherwise the Tempus loop writes the same
-  transforms. The readout text always comes from the loop.
+- `index.html` holds all content. Each `section.step[data-step]` needs an
+  entry in `STEPS` in `src/frame.ts`, which says which callbacks it highlights.
+- `src/frame.ts` is the recording. `profile` (fps 10) averages
+  `Tempus.inspect()` samples, since browsers round `performance.now()` and one
+  frame's timing is noise. `animate` picks the highlighted step from scroll and
+  springs the highlight; `render` writes the readout and draws the canvas only
+  when something changed. Section ranges and canvas size are measured on
+  resize, never inside the loop.
+- `src/particles.ts` is a 30 fps particle system: scrolling throws sparks off
+  the highlighted callback, and `render` interpolates them every frame.
+- `src/idle.ts` preloads the profiler chunk in the first frame with more than
+  4 ms of `budget()` to spare.
 - `src/scroll.ts` keeps `scroll.y` for the loop and runs desktop wheel smoothing
   at `order: -1`. Touch, keyboard, scrollbar and anchors stay native.
 - `src/loop.ts` pauses Tempus after 30 idle frames. Anything animating on screen
