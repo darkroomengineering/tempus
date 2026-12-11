@@ -3,15 +3,24 @@
 // Each section.step[data-step] owns the .seg[data-step] segments with the same
 // name, and splits its scroll range between them by their data-ms. A step's
 // range runs while the reading line (READ_LINE of the viewport height) crosses
-// the section. Ranges are measured on resize, outside the loop; the loop only
-// does arithmetic on scroll.y and writes text and transforms that changed.
+// the section. Ranges and the bar's geometry are measured on resize, outside
+// the loop.
+//
+// Two callbacks share the work, the way the page tells it:
+// - `animate` (order 0) turns scroll.y into the frame time and springs the
+//   shown time toward it; `instrument` holds the result.
+// - `render` (order 1) writes the readout, the fallback fills, and draws the
+//   particles from their last simulation step.
 
 import Tempus from 'tempus'
 import { wake } from './loop'
+import { drawParticles } from './particles'
 import { measureScroll, scroll } from './scroll'
 
 const BUDGET = 16.67
 const READ_LINE = 0.55
+// Fraction of the remaining gap the shown time closes per 60 Hz frame.
+const SPRING = 0.28
 
 type Segment = {
   el: HTMLElement
@@ -28,10 +37,27 @@ type Segment = {
   written: number
 }
 
+// Shared frame state, written by `animate`, read by `render` and particles.
+export const instrument = {
+  target: 0,
+  shown: 0,
+  active: undefined as Segment | undefined,
+  // Playhead position and bar box in px, relative to the instrument header.
+  playheadX: 0,
+  barLeft: 0,
+  barWidth: 0,
+  barTop: 0,
+  barHeight: 0,
+  width: 0,
+  height: 0,
+}
+
 const scrollDriven =
   CSS.supports('animation-timeline: scroll()') &&
   CSS.supports('animation-range: 10% 20%')
 
+const header = document.getElementById('instrument') as HTMLElement
+const bar = header.querySelector('.bar') as HTMLElement
 const msEl = document.getElementById('ms') as HTMLElement
 const nowEl = document.getElementById('now') as HTMLElement
 
@@ -81,6 +107,19 @@ function measure() {
       s.written = -1
     }
   }
+
+  const head = header.getBoundingClientRect()
+  const box = bar.getBoundingClientRect()
+  instrument.width = head.width
+  instrument.height = head.height
+  instrument.barLeft = box.left - head.left
+  instrument.barTop = box.top - head.top
+  instrument.barWidth = box.width
+  instrument.barHeight = box.height
+  instrument.playheadX =
+    instrument.barLeft +
+    (Math.min(instrument.shown, BUDGET) / BUDGET) * instrument.barWidth
+
   dirty = true
   wake()
 }
@@ -95,20 +134,45 @@ function progress(s: Segment, y: number) {
   return (y - s.y0) / (s.y1 - s.y0)
 }
 
+function timeAt(y: number) {
+  let t = 0
+  for (const s of segments) {
+    const p = progress(s, y)
+    if (p > 0) t = s.t0 + p * s.ms
+  }
+  return t
+}
+
+// animate: frame time from scroll, sprung so the readout rolls instead of
+// jumping on a fast scroll.
 Tempus.add(
-  () => {
-    if (!dirty) return
-    dirty = false
-    const y = scroll.y
+  ({ deltaTime }) => {
+    if (dirty) {
+      dirty = false
+      instrument.target = timeAt(scroll.y)
+    }
+    const gap = instrument.target - instrument.shown
+    if (gap === 0) return
+    const k = 1 - (1 - SPRING) ** ((deltaTime || 16.67) / 16.67)
+    instrument.shown =
+      Math.abs(gap) < 0.002 ? instrument.target : instrument.shown + gap * k
+    const t = instrument.shown
+    instrument.active = segments.find((s) => t > s.t0 && t < s.t1)
+    instrument.playheadX =
+      instrument.barLeft + (Math.min(t, BUDGET) / BUDGET) * instrument.barWidth
+    wake()
+  },
+  { order: 0, label: 'animate' }
+)
 
-    let t = 0
-    let active: Segment | undefined
-    for (const s of segments) {
-      const p = progress(s, y)
-      if (p > 0) t = s.t0 + p * s.ms
-      if (p > 0 && p < 1) active = s
+// render: the only DOM and canvas writes of the instrument.
+Tempus.add(
+  ({ time }) => {
+    const t = instrument.shown
 
-      if (!scrollDriven) {
+    if (!scrollDriven) {
+      for (const s of segments) {
+        const p = Math.min(1, Math.max(0, (t - s.t0) / s.ms))
         const q = Math.round(p * 1000) / 1000
         if (q !== s.written) {
           s.written = q
@@ -123,19 +187,22 @@ Tempus.add(
       lastText = text
       msEl.textContent = text
     }
+    const active = instrument.active
     const now = active
       ? `${active.name}${active.detail ? ` · ${active.detail}` : ''}`
       : t >= BUDGET - 0.005
         ? 'frame presented'
-        : t === 0
+        : t < 0.005
           ? 'frame start'
           : 'between callbacks'
     if (now !== lastNow) {
       lastNow = now
       nowEl.textContent = now
     }
+
+    drawParticles(time)
   },
-  { label: 'readout' }
+  { order: 1, label: 'render' }
 )
 
 scroll.onChange(() => {

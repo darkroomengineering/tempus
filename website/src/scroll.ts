@@ -20,6 +20,8 @@ type Listener = () => void
 export const scroll = {
   y: window.scrollY,
   max: 0,
+  // Signed px scrolled since particles last consumed it (see particles.ts).
+  travel: 0,
   listeners: new Set<Listener>(),
   onChange(listener: Listener) {
     this.listeners.add(listener)
@@ -52,6 +54,7 @@ addEventListener(
       target = current = y
     }
     if (y !== scroll.y) {
+      scroll.travel += y - scroll.y
       scroll.y = y
       emit()
     }
@@ -119,5 +122,5 @@ Tempus.add(
     window.scrollTo(0, current)
     wake()
   },
-  { order: -1, label: 'smooth-scroll' }
+  { order: -1, label: 'scroll' }
 )

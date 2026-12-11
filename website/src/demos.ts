@@ -1,6 +1,7 @@
 // Live demos inside the story. Each one runs only while it is on screen.
 
 import Tempus from 'tempus'
+import { loadProfiler } from './idle'
 import { hold, reducedMotion, whileVisible } from './loop'
 
 // One lap of a rates track, in ms. All dots cover the same distance per second;
@@ -178,7 +179,7 @@ function inspector() {
       button.textContent = 'Open the profiler'
       return
     }
-    const { profiler } = await import('tempus/profiler')
+    const { profiler } = await loadProfiler()
     handle = profiler({ corner: 'bottom-right' })
     releaseProfiler = hold()
     button.textContent = 'Close the profiler'

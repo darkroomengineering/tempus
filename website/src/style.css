@@ -248,6 +248,17 @@
     margin-top: 2px;
   }
 
+  /* particles.ts: spills SPILL (160px) below the header so sparks can fall
+     over the page. Never takes input. */
+  .sparks {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 100%;
+    height: calc(100% + 160px);
+    pointer-events: none;
+  }
+
   .readout {
     display: flex;
     align-items: baseline;
@@ -436,7 +447,8 @@
   }
 
   .rates figcaption,
-  .patch-state {
+  .patch-state,
+  .note {
     font-size: 15px;
     color: var(--mute);
   }

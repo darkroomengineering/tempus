@@ -3,6 +3,8 @@
 import './loop'
 import './scroll'
 import './frame'
+import './particles'
+import './idle'
 import { demos } from './demos'
 
 demos()

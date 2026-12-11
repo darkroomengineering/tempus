@@ -94,7 +94,8 @@
       <div class="copy-col">
         <h2 id="h-order">Order decides who goes first.</h2>
         <p>Scroll is read before anything animates, and the render runs last, so a frame never draws positions from the frame before. <code>order</code> works like CSS order: lower runs first, and the default is 0.</p>
-<pre><code>Tempus.add(readScroll, { order: -1 })
+        <p>These three run on this page right now. <code>scroll</code> eases your wheel input, <code>animate</code> turns the scroll position into the time on the readout and springs it, and <code>render</code> writes the readout and draws the sparks.</p>
+<pre><code>Tempus.add(scroll, { order: -1 })
 Tempus.add(animate)
 Tempus.add(render, { order: 1 })</code></pre>
       </div>
@@ -103,8 +104,9 @@ Tempus.add(render, { order: 1 })</code></pre>
     <section class="step" data-step="fps" aria-labelledby="h-fps">
       <div class="copy-col">
         <h2 id="h-fps">Not everything needs every frame.</h2>
-        <p>Throttle a callback to a fixed rate, or to a share of the display's. A 30 fps callback sits out every other frame. This frame is an even one, so it runs.</p>
-<pre><code>Tempus.add(particles, { fps: 30 })
+        <p>Throttle a callback to a fixed rate, or to a share of the display's. A 30 fps callback sits out every other frame.</p>
+        <p>The sparks coming off the playhead when you scroll are a particle system. Its physics steps at 30 fps, and <code>render</code> draws it every frame, blending the last two steps so it still moves smoothly.</p>
+<pre><code>Tempus.add(particles, { fps: 30, order: 2 })
 Tempus.add(meter, { fps: '50%' })</code></pre>
         <figure class="rates" id="rates">
           <div class="track"><span class="dot" data-fps="display"></span><span class="tl">Display rate</span></div>
@@ -134,8 +136,9 @@ Tempus.add(meter, { fps: '50%' })</code></pre>
         <h2 id="h-budget">Spare time goes to optional work.</h2>
         <p>Every callback gets <code>budget()</code>, the milliseconds left in this frame. Run nice-to-have work only while there is time, and stop before the frame runs late.</p>
 <pre><code>Tempus.add(({ budget }) =&gt; {
-  while (budget() &gt; 2) prefetchNextChunk()
+  if (budget() &gt; 4) loadProfiler()
 }, { order: 10 })</code></pre>
+        <p class="note" id="idle-state" aria-live="polite">On this page, idle work loads the profiler in a frame with time to spare, so its button opens without waiting.</p>
       </div>
     </section>
 
