@@ -14,7 +14,7 @@ const { chromium } = require('playwright')
   // until they show, then wait for the first reading.
   await page.addStyleTag({
     content:
-      '.top{display:none}.hero{padding-block:44px 40px}.hero-code{font-size:14px}.facts{display:none}',
+      '.top{display:none}.hero{padding-block:84px 78px}.hero-code{font-size:14px}.facts{display:none}',
   })
   await page.waitForFunction(
     () => document.getElementById('st-fps')?.textContent !== '–'
