@@ -31,7 +31,7 @@
               "unit": "score"
             },
             "compressedJavaScript": {
-              "limit": 9000,
+              "limit": 8000,
               "unit": "bytes"
             },
             "javaScriptExecution": {
@@ -68,7 +68,7 @@
               "unit": "score"
             },
             "compressedJavaScript": {
-              "limit": 9000,
+              "limit": 8000,
               "unit": "bytes"
             },
             "javaScriptExecution": {

@@ -1,11 +1,9 @@
-// Entry for the Tempus landing page. Import order is frame order of setup:
-// the idle controller and scroll source first, then the timer.
+// Entry for the Tempus landing page: the loop controller and the scroller
+// first, then the live figures under the hero and the idle work.
 import './loop'
 import './scroll'
-import './timer'
-import './particles'
+import './stats'
 import './idle'
-import './reader'
 
 // The demos sit below the first screen. Their code loads when the visitor
 // first comes within a screen of one, or lands on one through a link.
@@ -17,7 +15,9 @@ const near = new IntersectionObserver(
   },
   { rootMargin: '100% 0px' }
 )
-for (const el of document.querySelectorAll('.rates, .patch, .crowd, #live')) {
+for (const el of document.querySelectorAll(
+  '.rates, .patch, .crowd, .playback, #live'
+)) {
   near.observe(el)
 }
 

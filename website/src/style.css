@@ -1,32 +1,22 @@
-/* Tempus landing: the page times its own run.
-   The timer panel (timer.ts) is a live splits timer for this page: a sticky
-   bar at the top on a phone, a full-height column on the right from 960px.
-   It is dark in both colour schemes, like a scoreboard.
-   Invariant: every section.step[data-step] has an entry in STEPS in timer.ts.
-   The 960px breakpoint also appears in the theme-color tags in index.html. */
+/* Tempus landing page.
+   One column of content inside .wrap, with a sticky top bar. Feature rows put
+   the text and its live demo on the left and the code on the right from 980px.
+   Colours follow the system scheme through light-dark(). */
 
 @layer base, layout, parts;
 
 @layer base {
   :root {
     color-scheme: light dark;
-    --bg: light-dark(#eeede9, #131312);
-    --ink: light-dark(#121210, #eeede9);
-    --mute: light-dark(#55534d, #a5a39b);
-    --line: light-dark(#cfcdc5, #2f2f2c);
-    --panel: light-dark(#f7f6f3, #1b1b19);
+    --bg: light-dark(#f1f0ec, #121211);
+    --ink: light-dark(#141412, #eeede9);
+    --mute: light-dark(#5a5852, #a3a199);
+    --line: light-dark(#d3d1c9, #2e2e2b);
+    --panel: light-dark(#f8f7f4, #1a1a18);
     --hot: #ff4f00;
-    --hot-text: light-dark(#c23a00, #ff6a2b);
-    --t-bg: #0c0c0b;
-    --t-ink: #f3f2ee;
-    --t-mute: #9d9b93;
-    --t-line: #2a2a27;
-    --gold: #ffc53d;
-    --ahead: #5fd38a;
-    --late: #ff5d52;
-    --gutter: max(5vw, 18px);
-    /* Height of the timer bar on a phone, for anchors and the hero. */
-    --timer-h: 152px;
+    --gutter: max(5vw, 20px);
+    /* Height of the sticky top bar, for anchors. */
+    --top-h: 56px;
     --sans:
       "Geist", "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI",
       sans-serif;
@@ -41,7 +31,7 @@
   }
 
   html {
-    scroll-padding-top: calc(var(--timer-h) + 16px);
+    scroll-padding-top: calc(var(--top-h) + 24px);
     -webkit-text-size-adjust: 100%;
   }
 
@@ -69,47 +59,61 @@
   h3 {
     margin: 0;
     font-weight: 800;
-    letter-spacing: -0.04em;
-    line-height: 1;
+    letter-spacing: -0.035em;
+    line-height: 1.04;
     text-wrap: balance;
   }
 
   h1 {
-    font-size: clamp(64px, 11vw, 168px);
-    line-height: 0.88;
-    letter-spacing: -0.055em;
-    /* Room for the descenders, which the tight line height cuts off. */
-    padding-bottom: 0.1em;
+    font-size: clamp(40px, 5.6vw, 76px);
+    line-height: 0.98;
+    letter-spacing: -0.045em;
+    max-width: 13ch;
   }
 
   h2 {
-    font-size: clamp(34px, 4.4vw, 60px);
-    max-width: 16ch;
+    font-size: clamp(30px, 3.6vw, 48px);
   }
 
   h3 {
-    font-size: 17px;
-    letter-spacing: -0.01em;
-    margin-bottom: 10px;
+    font-size: clamp(24px, 2.4vw, 32px);
+    font-weight: 700;
+    letter-spacing: -0.03em;
+    max-width: 20ch;
+  }
+
+  p,
+  dl,
+  dd,
+  figure {
+    margin: 0;
   }
 
   p {
-    margin: 0;
-    max-width: 62ch;
+    max-width: 56ch;
   }
 
   code {
-    font: 500 0.88em / 1.5 var(--mono);
+    font: 500 0.9em / 1.5 var(--mono);
   }
 
   pre {
     margin: 0;
-    padding: 18px 20px;
+    padding: 20px 22px;
     background: var(--panel);
     border: 1px solid var(--line);
     border-radius: 10px;
     overflow-x: auto;
-    font-size: 15px;
+    font-size: 15.5px;
+  }
+
+  pre code {
+    line-height: 1.65;
+  }
+
+  /* Comments inside code samples. */
+  .c {
+    color: var(--mute);
   }
 
   .vh {
@@ -123,6 +127,12 @@
 }
 
 @layer layout {
+  .wrap {
+    max-width: calc(1160px + 2 * var(--gutter));
+    margin-inline: auto;
+    padding-inline: var(--gutter);
+  }
+
   .skip {
     position: fixed;
     left: 16px;
@@ -138,23 +148,13 @@
     transform: none;
   }
 
-  .timer {
+  .top {
     position: sticky;
     top: 0;
     z-index: 5;
-    display: grid;
-    gap: 8px;
-    padding: 10px var(--gutter) 12px;
-    background: var(--t-bg);
-    color: var(--t-ink);
-    font-variant-numeric: tabular-nums;
-  }
-
-  /* The splits list and the stats need the room of the wide layout. */
-  .t-list,
-  .t-stats,
-  .scale {
-    display: none;
+    background: color-mix(in srgb, var(--bg) 88%, transparent);
+    backdrop-filter: blur(12px);
+    border-bottom: 1px solid var(--line);
   }
 
   .nav {
@@ -162,7 +162,7 @@
     justify-content: space-between;
     align-items: center;
     gap: 16px;
-    padding: 6px var(--gutter);
+    min-height: var(--top-h);
   }
 
   .nav ul {
@@ -177,9 +177,14 @@
     display: inline-flex;
     align-items: center;
     min-height: 44px;
-    padding: 0 10px;
+    padding: 0 12px;
     text-decoration: none;
+    font-size: 15px;
     font-weight: 500;
+  }
+
+  .nav a:hover {
+    text-decoration: underline;
   }
 
   .nav .mark {
@@ -193,497 +198,135 @@
     padding-right: 0;
   }
 
-  .hero,
-  .step,
-  .band {
-    padding-left: var(--gutter);
-    padding-right: var(--gutter);
+  .nav .wide {
+    display: none;
   }
 
   .hero {
-    min-height: calc(100svh - var(--timer-h) - 56px);
     display: grid;
-    align-content: center;
-    gap: 24px;
-    padding-block: 40px 72px;
+    gap: 40px;
+    align-items: center;
+    padding-block: clamp(48px, 9vh, 104px) clamp(48px, 8vh, 88px);
   }
 
-  .step {
+  .hero-text,
+  .f-text {
+    display: grid;
+    gap: 20px;
+    justify-items: start;
+  }
+
+  .strip {
+    border-block: 1px solid var(--line);
+    background: var(--panel);
+    padding-block: 22px 24px;
+  }
+
+  .strip .wrap {
+    display: grid;
+    gap: 14px;
+  }
+
+  .features {
+    padding-top: clamp(56px, 8vw, 104px);
+  }
+
+  .features > h2 {
+    margin-bottom: clamp(28px, 4vw, 48px);
+  }
+
+  .feature {
+    display: grid;
+    gap: 28px;
+    align-items: start;
+    padding-block: clamp(40px, 6vw, 80px);
     border-top: 1px solid var(--line);
-    padding-block: clamp(64px, 11vh, 128px);
-    display: grid;
-    align-content: center;
-    gap: 22px;
   }
 
-  .step > *,
-  .hero > * {
-    max-width: 720px;
+  /* A rule across the content, not across the gutters. */
+  .band,
+  .foot {
+    background:
+      linear-gradient(var(--line), var(--line)) top center /
+      calc(100% - 2 * var(--gutter)) 1px no-repeat;
   }
 
   .band {
-    padding-block: clamp(56px, 8vw, 112px);
-    border-top: 1px solid var(--line);
     display: grid;
-    gap: 24px;
+    gap: 28px;
+    padding-block: clamp(56px, 8vw, 104px);
   }
 
   .cols {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr));
-    gap: 24px 40px;
+    gap: 28px 40px;
   }
 
   .foot {
-    gap: 8px;
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 8px 24px;
+    padding-block: 28px 40px;
     color: var(--mute);
     font-size: 15px;
   }
 
-  @media (width >= 960px) {
-    html {
-      scroll-padding-top: 24px;
-    }
-
-    body {
-      display: grid;
-      grid-template-columns: minmax(0, 1fr) clamp(340px, 30vw, 440px);
-    }
-
-    .page {
-      grid-column: 1;
-      grid-row: 1;
-    }
-
-    .timer {
-      grid-column: 2;
-      grid-row: 1;
-      align-self: start;
-      height: 100svh;
-      grid-template-rows: auto auto auto auto minmax(0, 1fr) auto;
-      gap: 16px;
-      padding: 18px 24px 20px;
-      border-left: 1px solid var(--t-line);
-    }
-
-    /* The caption moves up, next to the clock it comments on. */
-    .now {
-      grid-row: 3;
-    }
-
-    .t-frame {
-      grid-row: 4;
-    }
-
-    .t-list {
-      grid-row: 5;
-    }
-
-    .t-stats {
-      grid-row: 6;
-    }
-
-    .t-list,
-    .t-stats {
+  @media (width >= 700px) {
+    .nav .wide {
       display: block;
     }
 
-    .scale {
-      display: flex;
+    .cols {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
     }
 
+    /* The script tag is the longer of the two. */
+    .cols.two {
+      grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+    }
+
+    .strip dl {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+  }
+
+  @media (width >= 980px) {
     .hero {
-      min-height: calc(100svh - 56px);
+      grid-template-columns: minmax(0, 1.1fr) minmax(0, 0.9fr);
+      gap: 64px;
     }
 
-    .step {
-      min-height: 92svh;
+    .feature {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 40px 64px;
+    }
+
+    .f-wide {
+      grid-column: 1 / -1;
+    }
+
+    .strip .wrap {
+      grid-template-columns: minmax(0, 0.9fr) minmax(0, 2fr);
+      gap: 40px;
+      align-items: center;
     }
   }
 }
 
 @layer parts {
-  /* --- the timer --------------------------------------------------------- */
-
-  .timer p {
-    max-width: none;
-  }
-
-  .t-head {
-    display: flex;
-    justify-content: space-between;
-    gap: 12px;
-    font: 500 11px / 1.2 var(--mono);
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
-    color: var(--t-mute);
-  }
-
-  .t-head b {
-    font-weight: 600;
-    color: var(--t-ink);
-  }
-
-  .t-live::before {
-    content: "";
-    display: inline-block;
-    width: 7px;
-    height: 7px;
-    margin-right: 8px;
-    border-radius: 50%;
-    background: var(--ahead);
-  }
-
-  .timer[data-paused] .t-live::before {
-    background: var(--t-mute);
-  }
-
-  .t-clock {
-    display: flex;
-    align-items: baseline;
-    justify-content: space-between;
-    gap: 12px;
-    white-space: nowrap;
-  }
-
-  .big {
-    font: 800 clamp(40px, 11.5vw, 54px) / 0.9 var(--sans);
-    letter-spacing: -0.05em;
-  }
-
-  .big small {
-    margin-left: 6px;
-    font-size: 0.36em;
-    font-weight: 700;
-    letter-spacing: 0;
-    color: var(--t-mute);
-  }
-
-  .spare {
-    font: 500 13px var(--mono);
-    color: var(--ahead);
-  }
-
-  .timer[data-best] .big {
-    color: var(--gold);
-  }
-
-  .timer[data-late] .big,
-  .timer[data-late] .spare {
-    color: var(--late);
-  }
-
-  .timer[data-step="present"] .spare,
-  .timer[data-step="budget"] .spare {
-    color: var(--hot);
-  }
-
-  /* The frame, 0 to 16.67 ms, with this run as a sliver at its start; below,
-     the sliver opened out into one segment per split. timer.ts sets --sliver. */
-  .t-frame {
-    display: grid;
-  }
-
-  .bar {
-    position: relative;
-    height: 8px;
-    border: 1px solid var(--t-mute);
-    overflow: hidden;
-  }
-
-  .run {
-    position: absolute;
-    inset: 0;
-    background: var(--t-ink);
-    transform: scaleX(0);
-    transform-origin: 0 50%;
-  }
-
-  .timer[data-late] .run {
-    background: var(--late);
-  }
-
-  .timer[data-step="present"] .bar {
-    background: color-mix(in srgb, var(--hot) 22%, transparent);
-    border-color: var(--hot);
-  }
-
-  .scale {
-    justify-content: space-between;
-    margin-top: 5px;
-    font: 500 10px / 1 var(--mono);
-    color: var(--t-mute);
-  }
-
-  .lens {
-    display: block;
-    height: 8px;
-    background: var(--t-line);
-    clip-path: polygon(0 0, var(--sliver, 2%) 0, 100% 100%, 0 100%);
-  }
-
-  .segs {
-    display: flex;
-    gap: 1px;
-    height: 12px;
-  }
-
-  .segs span {
-    flex: 0 1 0;
-    min-width: 3px;
-    background: var(--t-ink);
-  }
-
-  .segs .is-next,
-  .segs .is-skip {
-    opacity: 0.3;
-  }
-
-  .segs .is-done.is-gold {
-    background: var(--gold);
-  }
-
-  .segs .is-lit {
-    background: var(--hot);
-    opacity: 1;
-  }
-
-  .segs .is-ghost {
-    display: none;
-  }
-
-  .t-list {
-    overflow-y: auto;
-    scrollbar-width: none;
-  }
-
-  .t-cols,
-  .splits li {
-    display: grid;
-    grid-template-columns: 18px minmax(0, 1fr) 58px 52px;
-    column-gap: 10px;
-    align-items: baseline;
-  }
-
-  .t-cols {
-    padding-bottom: 6px;
-    font: 500 10px / 1 var(--mono);
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
-    color: var(--t-mute);
-  }
-
-  .t-cols :first-child {
-    grid-column: 1 / 3;
-  }
-
-  .t-cols :not(:first-child) {
-    text-align: right;
-  }
-
-  .splits {
-    margin: 0;
-    padding: 0;
-    list-style: none;
-  }
-
-  .splits li {
-    position: relative;
-    padding: 7px 0;
-    border-top: 1px solid var(--t-line);
-    font: 500 13px / 1.35 var(--mono);
-  }
-
-  .splits .wait {
-    display: block;
-    color: var(--t-mute);
-  }
-
-  .splits .n,
-  .splits .d {
-    font-size: 11px;
-    color: var(--t-mute);
-  }
-
-  .who {
-    display: flex;
-    align-items: baseline;
-    gap: 8px;
-    overflow: hidden;
-    white-space: nowrap;
-  }
-
-  /* Only the note gives way when the panel is narrow. */
-  .who b {
-    flex: none;
-    font-weight: 600;
-  }
-
-  .why {
-    overflow: hidden;
-    text-overflow: ellipsis;
-    font: 400 12px var(--sans);
-    color: var(--t-mute);
-  }
-
-  .splits .d,
-  .splits .t {
-    text-align: right;
-    white-space: nowrap;
-  }
-
-  .splits .t {
-    font-weight: 600;
-  }
-
-  /* The split being replayed fills left to right; timer.ts sets its scale. */
-  .fill {
-    position: absolute;
-    left: 0;
-    bottom: -1px;
-    width: 100%;
-    height: 2px;
-    background: var(--t-ink);
-    transform: scaleX(0);
-    transform-origin: 0 50%;
-  }
-
-  .splits .is-next {
-    color: var(--t-mute);
-  }
-
-  .splits .is-next .d {
-    visibility: hidden;
-  }
-
-  .splits .is-on b {
-    color: var(--t-ink);
-  }
-
-  .splits .is-skip .t,
-  .splits .is-ghost .t {
-    font-weight: 400;
-    color: var(--t-mute);
-  }
-
-  .splits .is-ghost {
-    border-top-style: dashed;
-  }
-
-  .splits .is-ghost .d {
-    display: none;
-  }
-
-  .splits .is-ghost .t {
-    grid-column: 3 / 5;
-  }
-
-  .splits .is-done.is-gold .d,
-  .splits .is-done.is-gold .t {
-    color: var(--gold);
-  }
-
-  .splits .is-lit {
-    box-shadow: inset 2px 0 0 var(--hot);
-    padding-left: 8px;
-  }
-
-  .splits .is-lit b {
-    color: var(--hot);
-  }
-
-  .now {
-    overflow: hidden;
-    font: 500 12px / 1.4 var(--mono);
-    color: var(--t-mute);
-    white-space: nowrap;
-    text-overflow: ellipsis;
-  }
-
-  .t-stats {
-    margin: 0;
-    padding-top: 14px;
-    border-top: 1px solid var(--t-line);
-  }
-
-  .t-stats div {
-    display: flex;
-    justify-content: space-between;
-    align-items: baseline;
-    gap: 12px;
-    padding: 3px 0;
-  }
-
-  .t-stats dt {
-    font: 500 10px / 1.2 var(--mono);
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
-    color: var(--t-mute);
-  }
-
-  .t-stats dd {
-    margin: 0;
-    font: 600 14px var(--mono);
-  }
-
-  #late {
-    color: var(--ahead);
-  }
-
-  #late.is-late {
-    color: var(--late);
-  }
-
-  /* particles.ts sizes its canvas from this box. On a phone it spills below
-     the bar so sparks can fall over the page. Never takes input. */
-  .sparks {
-    position: absolute;
-    left: 0;
-    top: 0;
-    width: 100%;
-    height: calc(100% + 160px);
-    pointer-events: none;
-  }
-
-  @media (width >= 960px) {
-    .sparks {
-      height: 100%;
-    }
-
-    .t-clock {
-      display: grid;
-      gap: 10px;
-    }
-
-    .big {
-      font-size: clamp(60px, 5.6vw, 88px);
-    }
-
-    .now {
-      min-height: 2.8em;
-      white-space: normal;
-    }
-  }
-
-  /* --- the page ---------------------------------------------------------- */
-
-  .kicker {
-    display: flex;
-    justify-content: space-between;
-    gap: 16px;
-    font: 500 13px var(--mono);
+  .kicker,
+  .num,
+  .facts,
+  .strip dt,
+  .readout dt {
+    font: 500 13px / 1.4 var(--mono);
     color: var(--mute);
-  }
-
-  /* reader.ts writes the visitor's own split time here. */
-  .at {
-    color: var(--hot-text);
-    font-variant-numeric: tabular-nums;
   }
 
   .lede {
     font-size: clamp(18px, 1.5vw, 21px);
-    max-width: 52ch;
+    max-width: 50ch;
   }
 
   .cta {
@@ -691,7 +334,7 @@
     flex-wrap: wrap;
     gap: 12px 24px;
     align-items: center;
-    margin-top: 6px;
+    margin-top: 4px;
   }
 
   .copy {
@@ -728,8 +371,116 @@
     align-items: center;
   }
 
+  .facts {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px 22px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  /* --- live figures under the hero --------------------------------------- */
+
+  .strip p {
+    max-width: none;
+  }
+
+  .strip-state {
+    display: flex;
+    gap: 10px;
+    align-items: baseline;
+    font-size: 15px;
+    font-weight: 500;
+  }
+
+  .pulse {
+    flex: none;
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--hot);
+    animation: pulse 1.6s ease-in-out infinite;
+  }
+
+  .strip[data-paused] .pulse {
+    background: var(--mute);
+    animation: none;
+  }
+
+  @keyframes pulse {
+    50% {
+      opacity: 0.25;
+    }
+  }
+
+  .strip dl {
+    display: grid;
+    gap: 10px 32px;
+  }
+
+  .strip dl > * {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 16px;
+  }
+
+  .strip dd {
+    font-size: 20px;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+
+  .strip small {
+    display: none;
+    font-size: 13px;
+    font-weight: 400;
+    letter-spacing: 0;
+    color: var(--mute);
+  }
+
+  @media (width >= 700px) {
+    .strip dl > * {
+      display: grid;
+      gap: 2px;
+      justify-content: start;
+    }
+
+    .strip dd {
+      font-size: 30px;
+      line-height: 1.2;
+    }
+
+    .strip small {
+      display: block;
+      white-space: normal;
+    }
+  }
+
+  /* --- features ---------------------------------------------------------- */
+
+  .note,
+  figcaption,
+  .patch-state {
+    font-size: 15px;
+    color: var(--mute);
+  }
+
+  .f-text figure {
+    justify-self: stretch;
+    margin-top: 8px;
+  }
+
+  .btns {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+  }
+
   .btn {
-    justify-self: start;
     min-height: 44px;
     padding: 0 18px;
     border: 1px solid var(--ink);
@@ -738,6 +489,10 @@
     color: var(--ink);
     cursor: pointer;
     font: 500 15px var(--mono);
+  }
+
+  .btn:hover {
+    background: color-mix(in srgb, var(--ink) 8%, transparent);
   }
 
   .btn[aria-pressed="true"] {
@@ -750,8 +505,24 @@
     cursor: default;
   }
 
+  .crowd,
+  .playback {
+    display: grid;
+    gap: 12px;
+  }
+
+  /* demos.ts draws one dot per callback, in this element's colour. */
+  .crowd canvas {
+    display: block;
+    width: 100%;
+    height: 132px;
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    background: var(--panel);
+    color: var(--ink);
+  }
+
   .rates {
-    margin: 0;
     display: grid;
     gap: 10px;
   }
@@ -781,19 +552,7 @@
     will-change: transform;
   }
 
-  .note,
-  figcaption,
-  .patch-state {
-    font-size: 15px;
-    color: var(--mute);
-  }
-
-  .hero .note {
-    max-width: 52ch;
-  }
-
   .patch {
-    margin: 0;
     display: flex;
     gap: 24px;
     align-items: center;
@@ -802,6 +561,7 @@
   .patch > div {
     display: grid;
     gap: 14px;
+    justify-items: start;
   }
 
   .dial {
@@ -828,32 +588,36 @@
     background: var(--hot);
   }
 
-  .crowd {
-    margin: 0;
+  .readout {
+    display: grid;
+    grid-template-columns: 1.3fr 1fr 1fr;
+    gap: 12px;
+    padding: 16px 18px;
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    background: var(--panel);
+  }
+
+  .readout dd {
+    font: 500 15px / 1.4 var(--mono);
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+    color: var(--mute);
+  }
+
+  .readout b {
+    font-size: 19px;
+    font-weight: 600;
+    color: var(--ink);
+  }
+
+  .f-wide {
     display: grid;
     gap: 12px;
   }
 
-  /* demos.ts draws one dot per callback, in this element's colour. */
-  .crowd canvas {
-    display: block;
-    width: 100%;
-    height: 132px;
-    border: 1px solid var(--line);
-    border-radius: 10px;
-    background: var(--panel);
-    color: var(--ink);
-  }
-
-  .crowd-ctl {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 10px;
-  }
-
-  .result {
-    font-size: clamp(18px, 1.5vw, 21px);
-    font-variant-numeric: tabular-nums;
+  .scroll {
+    overflow-x: auto;
   }
 
   table {
@@ -865,7 +629,7 @@
   th,
   td {
     text-align: left;
-    padding: 10px 12px 10px 0;
+    padding: 10px 16px 10px 0;
     border-bottom: 1px solid var(--line);
     white-space: nowrap;
   }
@@ -881,25 +645,18 @@
     font-size: 15px;
   }
 
-  .num {
+  .num-col {
     text-align: right;
+    padding-right: 0;
   }
 
-  .scroll {
-    overflow-x: auto;
-  }
+  /* --- works with, install ----------------------------------------------- */
 
-  .plain {
-    margin: 0;
-    padding: 0;
-    list-style: none;
-  }
-
-  .plain a {
-    display: inline-flex;
-    min-height: 44px;
-    align-items: center;
-    font-weight: 500;
+  .cols h3 {
+    margin-bottom: 12px;
+    font-size: 17px;
+    font-weight: 600;
+    letter-spacing: -0.01em;
   }
 
   @media (width < 600px) {
@@ -915,7 +672,18 @@
     }
 
     pre {
+      padding: 16px;
       font-size: 13px;
+    }
+
+    .readout b {
+      font-size: 16px;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .pulse {
+      animation: none;
     }
   }
 }

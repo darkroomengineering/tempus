@@ -1,10 +1,85 @@
-// Live demos inside the story. Each one runs only while it is on screen.
-// Loaded by main.ts when the visitor first nears one.
+// Live demos in the feature sections. Each one runs only while it is on
+// screen. Loaded by main.ts when the visitor first nears one.
 
 import Tempus from 'tempus'
 import { loadProfiler } from './idle'
-import { hold, offClock, reducedMotion, whileVisible } from './loop'
-import { currentRoute, tally } from './timer'
+import {
+  hold,
+  isPaused,
+  onState,
+  reducedMotion,
+  restart,
+  setPaused,
+  whileVisible,
+} from './loop'
+
+// --- reading the loop ---------------------------------------------------------
+
+type Row = {
+  key: string
+  name: string
+  count: number
+  order: number
+  rate: string
+  // Average ms per run, summed over the callbacks in the row.
+  avg: number
+}
+
+function rateText(fps: number | string) {
+  if (typeof fps === 'string') return fps
+  return Number.isFinite(fps) ? `${fps} fps` : 'every frame'
+}
+
+function mean(samples: number[]) {
+  if (samples.length === 0) return 0
+  let sum = 0
+  for (const sample of samples) sum += sample
+  return sum / samples.length
+}
+
+// Tempus.inspect() as table rows, in the order the callbacks run. Neighbours
+// with the same label and rate share a row. The slot Tempus.patch() adds is
+// replaced by the loops it absorbed.
+function readLoop() {
+  const all = Tempus.inspect()
+  const rows: Row[] = []
+  for (const entry of all) {
+    if (entry.source === 'patch') continue
+    if (entry.label === 'tempus') {
+      for (const absorbed of all) {
+        if (absorbed.source !== 'patch') continue
+        rows.push({
+          key: `patch:${absorbed.label}`,
+          name: absorbed.label,
+          count: 1,
+          order: entry.order,
+          rate: 'patched',
+          avg: mean(absorbed.samples),
+        })
+      }
+      continue
+    }
+    const name =
+      entry.label === 'tempus:profiler' ? 'profiler' : entry.label || 'callback'
+    const rate = rateText(entry.fps)
+    const key = `${name}|${rate}`
+    const previous = rows[rows.length - 1]
+    if (previous && previous.key === key) {
+      previous.count++
+      previous.avg += mean(entry.samples)
+      continue
+    }
+    rows.push({
+      key,
+      name,
+      count: 1,
+      order: entry.order,
+      rate,
+      avg: mean(entry.samples),
+    })
+  }
+  return rows
+}
 
 // One lap of a rates track, in ms. All dots cover the same distance per second;
 // only how often their callback runs differs.
@@ -34,7 +109,7 @@ function ratesDemo() {
             const x = ((time % LAP) / LAP) * travel
             dot.style.transform = `translateX(${x.toFixed(1)}px)`
           },
-          { fps, label: `rates:${rate}` }
+          { fps, label: 'rates' }
         )
         return () => remove?.()
       })
@@ -77,11 +152,8 @@ function patchDemo() {
     toggle!.setAttribute('aria-pressed', String(patched))
     toggle!.textContent = patched ? 'Tempus.unpatch()' : 'Tempus.patch()'
     state!.innerHTML = patched
-      ? 'The same loop now runs inside Tempus. It has a split on the timer, like everything else.'
-      : 'This dial runs its own <code>requestAnimationFrame</code> loop. It is off the clock: the timer lists it, but cannot time it.'
-    // Tell the timer about the one loop it cannot see for itself.
-    if (running && !patched) offClock.add('dial')
-    else offClock.delete('dial')
+      ? 'The same loop now runs inside Tempus. It is timed in the table below, and <code>Tempus.pause()</code> stops it.'
+      : 'This dial runs its own <code>requestAnimationFrame</code> loop, outside Tempus.'
   }
 
   // Patched loops are labelled by function name, which the minifier shortens.
@@ -139,7 +211,8 @@ function crowdDemo() {
   const add = document.getElementById('crowd-add') as HTMLButtonElement | null
   const clear = document.getElementById('crowd-clear')
   const state = document.getElementById('crowd-state')
-  if (!figure || !canvas || !add || !clear || !state) return
+  const cost = document.getElementById('crowd-cost')
+  if (!figure || !canvas || !add || !clear || !state || !cost) return
   const ctx = canvas.getContext('2d') as CanvasRenderingContext2D
 
   let count = 0
@@ -150,6 +223,7 @@ function crowdDemo() {
   let ink = '#111'
   const stops: (() => void)[] = []
   let stopTrack: (() => void) | undefined
+  let stopMeter: (() => void) | undefined
   let release: (() => void) | undefined
 
   function fit() {
@@ -165,7 +239,7 @@ function crowdDemo() {
 
   // One callback per dot. Each knows its lane, speed and start, and draws
   // itself; `track` clears the canvas before the first of them runs.
-  function runner(index: number) {
+  function dot(index: number) {
     const lane = Math.floor(scatter(index * 3) * LANES)
     const speed = 0.00004 + scatter(index * 3 + 1) * 0.00012
     const start = scatter(index * 3 + 2)
@@ -184,7 +258,7 @@ function crowdDemo() {
   function sync() {
     const target = visible ? count : 0
     while (stops.length < target) {
-      const stop = runner(stops.length)
+      const stop = dot(stops.length)
       if (!stop) break
       stops.push(stop)
     }
@@ -199,9 +273,20 @@ function crowdDemo() {
         },
         { order: 3, label: 'track' }
       )
+      // Twice a second, what the dots cost together.
+      stopMeter = Tempus.add(
+        () => {
+          const row = readLoop().find((entry) => entry.name === 'crowd')
+          if (!row) return
+          cost!.textContent = `Together they take ${row.avg.toFixed(2)} ms of each frame.`
+        },
+        { order: 5, fps: 2, label: 'meter' }
+      )
     } else if (target === 0 && stopTrack) {
       stopTrack()
       stopTrack = undefined
+      stopMeter?.()
+      stopMeter = undefined
       release?.()
       release = undefined
       ctx.setTransform(1, 0, 0, 1, 0, 0)
@@ -211,8 +296,9 @@ function crowdDemo() {
     clear!.hidden = count === 0
     state!.textContent =
       count === 0
-        ? `Each press adds ${CROWD_STEP} callbacks to this page's loop.`
-        : `${count.toLocaleString('en-US')} extra callbacks, each moving one dot. They are one split on the timer. Check what the run takes now.`
+        ? `Each press adds ${CROWD_STEP} callbacks to this page's loop. Each one moves a dot.`
+        : `${count.toLocaleString('en-US')} extra callbacks in the same loop, each moving one dot.`
+    if (count === 0) cost!.textContent = ''
   }
 
   add.addEventListener('click', () => {
@@ -238,46 +324,86 @@ function crowdDemo() {
   )
 }
 
-// --- results: this page's splits, and the visit's tally ----------------------
+// --- playback: the loop's own state, and its pause, play and restart ---------
+
+function playbackDemo() {
+  const figure = document.getElementById('playback')
+  const timeEl = document.getElementById('pb-time')
+  const deltaEl = document.getElementById('pb-delta')
+  const frameEl = document.getElementById('pb-frame')
+  const toggle = document.getElementById('pb-toggle')
+  const again = document.getElementById('pb-restart')
+  const state = document.getElementById('pb-state')
+  if (!figure || !timeEl || !deltaEl || !frameEl) return
+  if (!toggle || !again || !state) return
+  const thousands = new Intl.NumberFormat('en-US')
+  let stop: (() => void) | undefined
+
+  function render() {
+    const paused = isPaused()
+    toggle!.setAttribute('aria-pressed', String(paused))
+    toggle!.textContent = paused ? 'Tempus.play()' : 'Tempus.pause()'
+    state!.textContent = paused
+      ? 'Paused. Every callback on this page has stopped, the table below included. It plays again when you scroll on.'
+      : "These are the values every callback receives, read from this page's loop."
+  }
+
+  toggle.addEventListener('click', () => setPaused(!isPaused()))
+  again.addEventListener('click', restart)
+  onState(render)
+
+  whileVisible(
+    figure,
+    () => {
+      const release = hold()
+      const remove = Tempus.add(
+        ({ time, deltaTime, frame }) => {
+          timeEl.textContent = thousands.format(Math.round(time))
+          deltaEl.textContent = deltaTime.toFixed(1)
+          frameEl.textContent = thousands.format(frame)
+        },
+        // The numbers change less often for visitors who ask for less motion.
+        { fps: reducedMotion.matches ? 4 : undefined, label: 'playback' }
+      )
+      stop = () => {
+        remove?.()
+        release()
+      }
+    },
+    () => {
+      stop?.()
+      stop = undefined
+      // A paused page looks broken anywhere but here.
+      setPaused(false)
+    }
+  )
+}
+
+// --- inspect: this page's callbacks, and the profiler -----------------------
 
 function inspector() {
   const section = document.getElementById('live')
   const body = document.getElementById(
     'inspect'
   ) as HTMLTableSectionElement | null
-  const runs = document.getElementById('runs')
-  const lates = document.getElementById('lates')
   if (!section || !body) return
   let stop: (() => void) | undefined
-  const thousands = new Intl.NumberFormat('en-US')
 
   function draw() {
-    if (runs) runs.textContent = thousands.format(tally.attempts)
-    if (lates) lates.textContent = thousands.format(tally.late)
-    const rows = currentRoute()
+    const rows = readLoop()
     while (body!.rows.length > rows.length) body!.deleteRow(-1)
     rows.forEach((entry, index) => {
       const row = body!.rows[index] ?? body!.insertRow()
       while (row.cells.length < 4) row.insertCell()
-      let avg = 0
-      for (const part of entry.parts) avg += part.avg
       const cells = [
-        entry.patched
-          ? `${entry.name} ⟳`
-          : entry.count > 1
-            ? `${entry.name} ×${entry.count}`
-            : entry.name,
-        entry.ghost
-          ? '–'
-          : Number.isFinite(entry.order)
-            ? String(entry.order)
-            : 'last',
+        entry.count > 1 ? `${entry.name} ×${entry.count}` : entry.name,
+        Number.isFinite(entry.order) ? String(entry.order) : 'last',
         entry.rate,
-        entry.ghost ? 'off the clock' : `${avg.toFixed(3)} ms`,
+        `${entry.avg.toFixed(3)} ms`,
       ]
       cells.forEach((text, i) => {
         const cell = row.cells[i] as HTMLTableCellElement
-        if (i === 3) cell.className = 'num'
+        if (i === 3) cell.className = 'num-col'
         if (cell.colSpan !== 1) cell.colSpan = 1
         if (cell.textContent !== text) cell.textContent = text
       })
@@ -288,7 +414,7 @@ function inspector() {
     section,
     () => {
       const release = hold()
-      const remove = Tempus.add(draw, { fps: 4, label: 'inspector' })
+      const remove = Tempus.add(draw, { order: 6, fps: 4, label: 'inspector' })
       stop = () => {
         remove?.()
         release()
@@ -300,7 +426,7 @@ function inspector() {
     }
   )
 
-  // The profiler is only downloaded when asked for.
+  // The profiler is only downloaded when asked for, or in idle time.
   const button = document.getElementById('profiler')
   let handle: { destroy(): void } | undefined
   let releaseProfiler: (() => void) | undefined
@@ -313,12 +439,7 @@ function inspector() {
       return
     }
     const { profiler } = await loadProfiler()
-    // Clear of the timer, which holds the right-hand side on a wide screen.
-    handle = profiler({
-      corner: matchMedia('(width >= 960px)').matches
-        ? 'bottom-left'
-        : 'bottom-right',
-    })
+    handle = profiler({ corner: 'bottom-right' })
     releaseProfiler = hold()
     button.textContent = 'Close the profiler'
   })
@@ -328,5 +449,6 @@ export function demos() {
   ratesDemo()
   patchDemo()
   crowdDemo()
+  playbackDemo()
   inspector()
 }

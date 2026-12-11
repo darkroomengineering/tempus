@@ -1,43 +1,38 @@
-// Keeps the page's single Tempus loop running only while something moves.
+// Keeps the page's single Tempus loop running only while something needs it.
 //
 // Everything per-frame on this page goes through Tempus. A `sleep` callback runs
 // last in every frame; after IDLE_FRAMES frames with no wake() and no hold(),
-// it pauses Tempus so the page costs nothing at rest. Input, resize and
+// it pauses Tempus so the page costs nothing at rest. Scrolling, resizing and
 // visible demos call wake() / hold() to start it again.
 //
-// `activity.at` is when the visitor last did something. The timer keeps
-// replaying for a while after that, then lets the loop rest.
+// The pause button in the playback demo goes through setPaused(), which wake()
+// and hold() respect: a loop the visitor paused stays paused.
 
 import Tempus from 'tempus'
 
 const IDLE_FRAMES = 30
 
+export type LoopState = 'running' | 'asleep' | 'paused'
+
 let quietFrames = 0
 let holds = 0
-const sleepListeners: ((asleep: boolean) => void)[] = []
+let paused = false
+const listeners: ((state: LoopState) => void)[] = []
 
-export const activity = { at: performance.now() }
+// Called when the loop starts, pauses itself, or is paused by the visitor.
+export function onState(listener: (state: LoopState) => void) {
+  listeners.push(listener)
+}
 
-// Loops this page knows are running outside Tempus (the patch demo's dial
-// before it is patched). The timer lists them as off the clock.
-export const offClock = new Set<string>()
-
-// Called with true when the loop pauses itself, and false when it wakes.
-export function onSleep(listener: (asleep: boolean) => void) {
-  sleepListeners.push(listener)
+function emit(state: LoopState) {
+  for (const listener of listeners) listener(state)
 }
 
 export function wake() {
   quietFrames = 0
-  if (!Tempus.isPlaying) {
-    Tempus.play()
-    for (const listener of sleepListeners) listener(false)
-  }
-}
-
-// How many hold()s are open.
-export function holdCount() {
-  return holds
+  if (paused || Tempus.isPlaying) return
+  Tempus.play()
+  emit('running')
 }
 
 // Keep the loop alive until the returned release() is called, e.g. while an
@@ -54,12 +49,36 @@ export function hold() {
   }
 }
 
+export function isPaused() {
+  return paused
+}
+
+// The visitor's own pause and play.
+export function setPaused(next: boolean) {
+  if (next === paused) return
+  paused = next
+  if (paused) {
+    Tempus.pause()
+    emit('paused')
+  } else {
+    wake()
+  }
+}
+
+// Tempus.restart(): time and frame count back to 0, and playing again.
+export function restart() {
+  paused = false
+  quietFrames = 0
+  Tempus.restart()
+  emit('running')
+}
+
 Tempus.add(
   () => {
     if (holds > 0) return
     if (++quietFrames > IDLE_FRAMES) {
       Tempus.pause()
-      for (const listener of sleepListeners) listener(true)
+      emit('asleep')
     }
   },
   { order: Number.POSITIVE_INFINITY, label: 'sleep' }
@@ -80,17 +99,4 @@ export function whileVisible(el: Element, start: () => void, stop: () => void) {
 
 export const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)')
 
-function input() {
-  activity.at = performance.now()
-  wake()
-}
-for (const type of [
-  'pointermove',
-  'pointerdown',
-  'keydown',
-  'touchstart',
-  'wheel',
-  'scroll',
-] as const) {
-  addEventListener(type, input, { passive: true, capture: true })
-}
+addEventListener('resize', wake, { passive: true })
