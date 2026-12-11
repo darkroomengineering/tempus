@@ -338,10 +338,16 @@ Other changes:
 
 ## AI Assistants
 
-This repo ships a [Tempus skill](./skills/tempus/SKILL.md) that teaches coding assistants how to set up Tempus, order callbacks, and wire Lenis, GSAP and Three.js to the shared loop.
+This repo ships two skills for coding assistants:
 
+- [`tempus`](./skills/tempus/SKILL.md) teaches how to set up Tempus, order callbacks, and wire Lenis, GSAP and Three.js to the shared loop.
+- [`tempus-raf-audit`](./skills/tempus-raf-audit/SKILL.md) audits a site's `requestAnimationFrame` usage: it finds every loop, moves them onto Tempus, cuts the work each frame does (off-screen loops, throttling with `fps`, layout reads, `budget()`), and measures before and after with `Tempus.inspect()` and `tempus/profiler`.
+
+Install them with:
+
+- **Claude Code**: `/plugin marketplace add darkroomengineering/tempus`, then `/plugin install tempus@darkroom-engineering`.
 - **Codex and ChatGPT**: the repo is a plugin marketplace. Add it with `codex plugin marketplace add darkroomengineering/tempus`, then install the `tempus` plugin.
-- **Other agents** (Claude Code, Cursor, and anything that reads Agent Skills): copy `skills/tempus` into the agent's skills folder.
+- **Other agents** (Cursor, and anything that reads Agent Skills): copy the folders under `skills/` into the agent's skills folder.
 
 ## License
 

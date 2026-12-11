@@ -1,0 +1,15 @@
+{
+  "name": "darkroom-engineering",
+  "description": "Plugins by Darkroom Engineering",
+  "owner": {
+    "name": "Darkroom Engineering",
+    "url": "https://darkroom.engineering"
+  },
+  "plugins": [
+    {
+      "name": "tempus",
+      "source": "./",
+      "description": "Set up Tempus and audit and optimize a site's requestAnimationFrame loops."
+    }
+  ]
+}
