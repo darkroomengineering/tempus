@@ -1,0 +1,14 @@
+---
+import '~/visible/style.css'
+import Layout from '../layouts/Layout.astro'
+---
+
+<Layout title="tempus · visible">
+  <header id="hud">
+    <label><input type="checkbox" id="gate" checked /> <code>visible</code> gating</label>
+    <span id="running"></span>
+    <span class="hint">Scroll, or switch tabs and come back.</span>
+  </header>
+  <div id="grid"></div>
+  <script src="../../visible/demo.ts"></script>
+</Layout>

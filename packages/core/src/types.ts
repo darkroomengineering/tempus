@@ -19,6 +19,25 @@ export type TempusOptions = {
   priority?: number
   fps?: number | string
   label?: string
+  // Pause the callback while it can't be seen, and resume it with a sane
+  // deltaTime (one frame's worth, not the whole time it was paused).
+  // - `true`: pause while the page/tab is hidden.
+  // - an Element: pause while that element is off screen or the page is hidden.
+  // - an object: the same, with IntersectionObserver tuning (see below).
+  // Default: always run.
+  visible?: boolean | Element | TempusVisibleOptions | null
+}
+
+export type TempusVisibleOptions = {
+  // Element to watch with IntersectionObserver. Omit to only watch the page.
+  element?: Element | null
+  // IntersectionObserver rootMargin, e.g. '200px' to resume slightly before the
+  // element scrolls in. Default '0px'.
+  rootMargin?: string
+  // Fraction of the element that must be on screen (0-1). Default 0 (any pixel).
+  threshold?: number
+  // Also pause while the page/tab is hidden. Default true.
+  page?: boolean
 }
 
 export type UID = number
@@ -32,4 +51,6 @@ export type TempusCallbackInfo = {
   order: number
   fps: number | string
   source: 'add' | 'patch'
+  // False while a `visible`-gated callback is paused. Always true otherwise.
+  visible: boolean
 }

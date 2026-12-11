@@ -365,7 +365,9 @@ export function profiler(options: ProfilerOptions = {}): ProfilerHandle {
         // Rolling average over the sample window (~1s at 60fps) rather than the
         // last frame, so the once-a-second readout stays stable instead of
         // latching onto a single spiky frame.
-        const duration = average(entry.samples)
+        // A callback paused by its `visible` option costs nothing right now;
+        // its samples are from before it paused.
+        const duration = entry.visible ? average(entry.samples) : 0
         const label = escapeHTML(entry.label)
         return {
           label: entry.source === 'patch' ? `${label} ⟳` : label,
@@ -373,6 +375,7 @@ export function profiler(options: ProfilerOptions = {}): ProfilerHandle {
           order: entry.order,
           throttled: entry.fps !== Number.POSITIVE_INFINITY,
           fps: entry.fps,
+          paused: !entry.visible,
           color: colorFor(entry.label),
         }
       })
@@ -431,6 +434,7 @@ export function profiler(options: ProfilerOptions = {}): ProfilerHandle {
                 }</span>`
               : ''
           }
+          ${e.paused ? '<span class="tempus-profiler-badge">paused</span>' : ''}
           <span class="tempus-profiler-ms">${e.duration.toFixed(2)}ms</span>
           <span class="tempus-profiler-pct" style="color:${pctColor(pct)}">${pct.toFixed(
             0
