@@ -33,10 +33,12 @@ bun run website:build   # static output in website/dist
 
 ## Deploy
 
-Vercel, from `vercel.json` in this folder. Import the repository in Vercel with
-**Root Directory** set to `website` (keep "Include files outside the root
-directory" on, since the build bundles `../packages/core`). No framework preset;
-the config pins Bun and serves `dist/`. Hashed assets are cached immutably.
+Vercel, from `vercel.json` at the repository root. The Vercel project's Root
+Directory stays empty (the repository root), because the build bundles
+`../packages/core`. The config sets no framework, pins Bun, builds with
+`bun run website:build` and serves `website/dist`; it overrides any build,
+install or output settings in the dashboard. Hashed assets are cached
+immutably.
 
 ## Contracts
 
