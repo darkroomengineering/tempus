@@ -1,25 +1,22 @@
-/* Tempus landing: "Sixteen milliseconds".
-   The page is one frame in slow motion. The sticky instrument at the top is a
-   0 to 16.67 ms scale; each .step section below fills its own segments of it.
-   Segment fills are scroll-driven CSS animations (compositor) where supported;
-   main.ts writes the same transforms from the Tempus loop everywhere else.
-   Invariant: .seg order in index.html is the frame's execution order, and each
-   .seg[data-step] must have a matching section.step[data-step]. */
+/* Tempus landing page.
+   One column of content inside .wrap, with a sticky top bar. Feature rows put
+   the text and its live demo on the left and the code on the right from 980px.
+   Colours follow the system scheme through light-dark(). */
 
-@layer base, layout, parts, motion;
+@layer base, layout, parts;
 
 @layer base {
   :root {
     color-scheme: light dark;
-    --bg: light-dark(#e9eaec, #141517);
-    --ink: light-dark(#111214, #e9eaec);
-    --mute: light-dark(#4e5056, #a3a5ab);
-    --line: light-dark(#c4c6cb, #34363c);
-    --panel: light-dark(#f4f4f5, #1c1d20);
-    --grey: light-dark(#7c7e85, #6d6f76);
+    --bg: light-dark(#f1f0ec, #121211);
+    --ink: light-dark(#141412, #eeede9);
+    --mute: light-dark(#5a5852, #a3a199);
+    --line: light-dark(#d3d1c9, #2e2e2b);
+    --panel: light-dark(#f8f7f4, #1a1a18);
     --hot: #ff4f00;
-    --gutter: max(5vw, 16px);
-    --inst-h: 168px;
+    --gutter: max(5vw, 20px);
+    /* Height of the sticky top bar, for anchors. */
+    --top-h: 56px;
     --sans:
       "Geist", "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI",
       sans-serif;
@@ -34,7 +31,7 @@
   }
 
   html {
-    scroll-padding-top: calc(var(--inst-h) + 16px);
+    scroll-padding-top: calc(var(--top-h) + 24px);
     -webkit-text-size-adjust: 100%;
   }
 
@@ -63,43 +60,60 @@
     margin: 0;
     font-weight: 800;
     letter-spacing: -0.035em;
-    line-height: 1.02;
+    line-height: 1.04;
     text-wrap: balance;
   }
 
   h1 {
-    font-size: clamp(44px, 7.4vw, 112px);
+    font-size: clamp(40px, 5.6vw, 76px);
+    line-height: 0.98;
+    letter-spacing: -0.045em;
     max-width: 13ch;
   }
 
   h2 {
-    font-size: clamp(32px, 4.2vw, 56px);
-    max-width: 16ch;
+    font-size: clamp(30px, 3.6vw, 48px);
   }
 
   h3 {
-    font-size: 17px;
-    letter-spacing: -0.01em;
-    margin-bottom: 10px;
+    font-size: clamp(24px, 2.4vw, 32px);
+    font-weight: 700;
+    letter-spacing: -0.03em;
+    max-width: 20ch;
+  }
+
+  p,
+  dl,
+  dd,
+  figure {
+    margin: 0;
   }
 
   p {
-    margin: 0;
-    max-width: 62ch;
+    max-width: 56ch;
   }
 
   code {
-    font: 500 0.88em / 1.5 var(--mono);
+    font: 500 0.9em / 1.5 var(--mono);
   }
 
   pre {
     margin: 0;
-    padding: 18px 20px;
+    padding: 20px 22px;
     background: var(--panel);
     border: 1px solid var(--line);
     border-radius: 10px;
     overflow-x: auto;
-    font-size: 15px;
+    font-size: 15.5px;
+  }
+
+  pre code {
+    line-height: 1.65;
+  }
+
+  /* Comments inside code samples. */
+  .c {
+    color: var(--mute);
   }
 
   .vh {
@@ -113,6 +127,12 @@
 }
 
 @layer layout {
+  .wrap {
+    max-width: calc(1160px + 2 * var(--gutter));
+    margin-inline: auto;
+    padding-inline: var(--gutter);
+  }
+
   .skip {
     position: fixed;
     left: 16px;
@@ -128,13 +148,13 @@
     transform: none;
   }
 
-  .instrument {
+  .top {
     position: sticky;
     top: 0;
     z-index: 5;
-    background: var(--bg);
+    background: color-mix(in srgb, var(--bg) 88%, transparent);
+    backdrop-filter: blur(12px);
     border-bottom: 1px solid var(--line);
-    padding: 10px var(--gutter) 14px;
   }
 
   .nav {
@@ -142,6 +162,7 @@
     justify-content: space-between;
     align-items: center;
     gap: 16px;
+    min-height: var(--top-h);
   }
 
   .nav ul {
@@ -156,9 +177,14 @@
     display: inline-flex;
     align-items: center;
     min-height: 44px;
-    padding: 0 10px;
+    padding: 0 12px;
     text-decoration: none;
+    font-size: 15px;
     font-weight: 500;
+  }
+
+  .nav a:hover {
+    text-decoration: underline;
   }
 
   .nav .mark {
@@ -168,25 +194,138 @@
     font-size: 20px;
   }
 
-  main > .hero,
-  .step,
-  .band {
-    padding-left: var(--gutter);
-    padding-right: var(--gutter);
+  .nav li:last-child a {
+    padding-right: 0;
+  }
+
+  .nav .wide {
+    display: none;
   }
 
   .hero {
-    min-height: calc(100svh - var(--inst-h));
     display: grid;
-    align-content: center;
+    gap: 40px;
+    align-items: center;
+    padding-block: clamp(48px, 9vh, 104px) clamp(48px, 8vh, 88px);
+  }
+
+  .hero-text,
+  .f-text {
+    display: grid;
+    gap: 20px;
+    justify-items: start;
+  }
+
+  .strip {
+    border-block: 1px solid var(--line);
+    background: var(--panel);
+    padding-block: 22px 24px;
+  }
+
+  .strip .wrap {
+    display: grid;
+    gap: 14px;
+  }
+
+  .features {
+    padding-top: clamp(56px, 8vw, 104px);
+  }
+
+  .features > h2 {
+    margin-bottom: clamp(28px, 4vw, 48px);
+  }
+
+  .feature {
+    display: grid;
     gap: 28px;
-    padding-block: 48px 72px;
+    align-items: start;
+    padding-block: clamp(40px, 6vw, 80px);
+    border-top: 1px solid var(--line);
+  }
+
+  /* A rule across the content, not across the gutters. */
+  .band,
+  .foot {
+    background:
+      linear-gradient(var(--line), var(--line)) top center /
+      calc(100% - 2 * var(--gutter)) 1px no-repeat;
+  }
+
+  .band {
+    display: grid;
+    gap: 28px;
+    padding-block: clamp(56px, 8vw, 104px);
+  }
+
+  .cols {
+    display: grid;
+    gap: 28px 40px;
+  }
+
+  .foot {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 8px 24px;
+    padding-block: 28px 40px;
+    color: var(--mute);
+    font-size: 15px;
+  }
+
+  @media (width >= 700px) {
+    .nav .wide {
+      display: block;
+    }
+
+    .cols {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    /* The script tag is the longer of the two. */
+    .cols.two {
+      grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+    }
+
+    .strip dl {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+  }
+
+  @media (width >= 980px) {
+    .hero {
+      grid-template-columns: minmax(0, 1.1fr) minmax(0, 0.9fr);
+      gap: 64px;
+    }
+
+    .feature {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 40px 64px;
+    }
+
+    .f-wide {
+      grid-column: 1 / -1;
+    }
+
+    .strip .wrap {
+      grid-template-columns: minmax(0, 0.9fr) minmax(0, 2fr);
+      gap: 40px;
+      align-items: center;
+    }
+  }
+}
+
+@layer parts {
+  .num,
+  .facts,
+  .strip dt,
+  .readout dt {
+    font: 500 13px / 1.4 var(--mono);
+    color: var(--mute);
   }
 
   .lede {
-    font-size: clamp(18px, 1.6vw, 21px);
-    color: var(--mute);
-    max-width: 56ch;
+    font-size: clamp(18px, 1.5vw, 21px);
+    max-width: 50ch;
   }
 
   .cta {
@@ -194,163 +333,7 @@
     flex-wrap: wrap;
     gap: 12px 24px;
     align-items: center;
-  }
-
-  .step {
-    border-top: 1px solid var(--line);
-    padding-block: 56px;
-  }
-
-  .step[data-step="order"] {
-    min-height: 160svh;
-  }
-
-  .step[data-step="fps"],
-  .step[data-step="patch"],
-  .step[data-step="budget"] {
-    min-height: 120svh;
-  }
-
-  .step[data-step="present"] {
-    min-height: 80svh;
-  }
-
-  .copy-col {
-    position: sticky;
-    top: calc(var(--inst-h) + 40px);
-    display: grid;
-    gap: 22px;
-    max-width: 720px;
-  }
-
-  .band {
-    padding-block: clamp(56px, 8vw, 112px);
-    border-top: 1px solid var(--line);
-    display: grid;
-    gap: 24px;
-  }
-
-  .cols {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr));
-    gap: 24px 40px;
-  }
-
-  .foot {
-    gap: 8px;
-    color: var(--mute);
-    font-size: 15px;
-  }
-}
-
-@layer parts {
-  .gauge {
-    margin-top: 2px;
-  }
-
-  .readout {
-    display: flex;
-    align-items: baseline;
-    flex-wrap: wrap;
-    gap: 0 14px;
-    margin-bottom: 10px;
-    font-variant-numeric: tabular-nums;
-    max-width: none;
-  }
-
-  #ms {
-    font-weight: 800;
-    font-size: clamp(34px, 4.4vw, 56px);
-    letter-spacing: -0.04em;
-    line-height: 1;
-  }
-
-  .readout small {
-    font-weight: 800;
-    font-size: clamp(18px, 2vw, 26px);
-    margin-left: -10px;
-  }
-
-  .now {
-    font: 500 14px var(--mono);
-    color: var(--mute);
-  }
-
-  .bar {
-    display: flex;
-    height: 30px;
-    border: 1px solid var(--ink);
-  }
-
-  .seg {
-    position: relative;
-    flex: var(--ms, 1) 1 0;
-    overflow-x: clip;
-    overflow-y: visible;
-  }
-
-  .seg + .seg {
-    border-left: 1px solid color-mix(in oklch, var(--bg) 70%, transparent);
-  }
-
-  .seg > i {
-    position: absolute;
-    inset: 0;
-    background: var(--ink);
-    transform: translateX(-100%);
-    will-change: transform;
-  }
-
-  /* The playhead: the leading edge of whichever fill is moving. */
-  .seg > i::after {
-    content: "";
-    position: absolute;
-    right: -1px;
-    top: 0;
-    bottom: 0;
-    width: 3px;
-    background: var(--hot);
-    opacity: var(--edge, 0);
-  }
-
-  .seg.grey > i {
-    background: var(--grey);
-  }
-
-  .seg.hatch > i {
-    background: repeating-linear-gradient(
-      -45deg,
-      var(--ink) 0 2px,
-      transparent 2px 6px
-    );
-  }
-
-  .seg.hatch.light > i {
-    background: repeating-linear-gradient(
-      -45deg,
-      var(--mute) 0 1px,
-      transparent 1px 6px
-    );
-  }
-
-  .seg.free > i {
-    background: transparent;
-  }
-
-  /* Labels hang under the bar on wide screens only; narrow screens name the
-     active callback next to the readout instead (#now). */
-  .seg > b {
-    display: none;
-  }
-
-  .ticks {
-    height: 8px;
-    background: repeating-linear-gradient(
-      to right,
-      var(--mute) 0 1px,
-      transparent 1px calc(100% / 16.67)
-    );
-    mask: linear-gradient(#000 0 0) top / 100% 5px no-repeat;
+    margin-top: 4px;
   }
 
   .copy {
@@ -387,8 +370,116 @@
     align-items: center;
   }
 
+  .facts {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px 22px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  /* --- live figures under the hero --------------------------------------- */
+
+  .strip p {
+    max-width: none;
+  }
+
+  .strip-state {
+    display: flex;
+    gap: 10px;
+    align-items: baseline;
+    font-size: 15px;
+    font-weight: 500;
+  }
+
+  .pulse {
+    flex: none;
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--hot);
+    animation: pulse 1.6s ease-in-out infinite;
+  }
+
+  .strip[data-paused] .pulse {
+    background: var(--mute);
+    animation: none;
+  }
+
+  @keyframes pulse {
+    50% {
+      opacity: 0.25;
+    }
+  }
+
+  .strip dl {
+    display: grid;
+    gap: 10px 32px;
+  }
+
+  .strip dl > * {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 16px;
+  }
+
+  .strip dd {
+    font-size: 20px;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+
+  .strip small {
+    display: none;
+    font-size: 13px;
+    font-weight: 400;
+    letter-spacing: 0;
+    color: var(--mute);
+  }
+
+  @media (width >= 700px) {
+    .strip dl > * {
+      display: grid;
+      gap: 2px;
+      justify-content: start;
+    }
+
+    .strip dd {
+      font-size: 30px;
+      line-height: 1.2;
+    }
+
+    .strip small {
+      display: block;
+      white-space: normal;
+    }
+  }
+
+  /* --- features ---------------------------------------------------------- */
+
+  .note,
+  figcaption,
+  .patch-state {
+    font-size: 15px;
+    color: var(--mute);
+  }
+
+  .f-text figure {
+    justify-self: stretch;
+    margin-top: 8px;
+  }
+
+  .btns {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+  }
+
   .btn {
-    justify-self: start;
     min-height: 44px;
     padding: 0 18px;
     border: 1px solid var(--ink);
@@ -399,13 +490,38 @@
     font: 500 15px var(--mono);
   }
 
+  .btn:hover {
+    background: color-mix(in srgb, var(--ink) 8%, transparent);
+  }
+
   .btn[aria-pressed="true"] {
     background: var(--ink);
     color: var(--bg);
   }
 
+  .btn:disabled {
+    opacity: 0.45;
+    cursor: default;
+  }
+
+  .crowd,
+  .playback {
+    display: grid;
+    gap: 12px;
+  }
+
+  /* demos.ts draws one dot per callback, in this element's colour. */
+  .crowd canvas {
+    display: block;
+    width: 100%;
+    height: 132px;
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    background: var(--panel);
+    color: var(--ink);
+  }
+
   .rates {
-    margin: 0;
     display: grid;
     gap: 10px;
   }
@@ -435,14 +551,7 @@
     will-change: transform;
   }
 
-  .rates figcaption,
-  .patch-state {
-    font-size: 15px;
-    color: var(--mute);
-  }
-
   .patch {
-    margin: 0;
     display: flex;
     gap: 24px;
     align-items: center;
@@ -451,6 +560,7 @@
   .patch > div {
     display: grid;
     gap: 14px;
+    justify-items: start;
   }
 
   .dial {
@@ -477,6 +587,38 @@
     background: var(--hot);
   }
 
+  .readout {
+    display: grid;
+    grid-template-columns: 1.3fr 1fr 1fr;
+    gap: 12px;
+    padding: 16px 18px;
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    background: var(--panel);
+  }
+
+  .readout dd {
+    font: 500 15px / 1.4 var(--mono);
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+    color: var(--mute);
+  }
+
+  .readout b {
+    font-size: 19px;
+    font-weight: 600;
+    color: var(--ink);
+  }
+
+  .f-wide {
+    display: grid;
+    gap: 12px;
+  }
+
+  .scroll {
+    overflow-x: auto;
+  }
+
   table {
     width: 100%;
     border-collapse: collapse;
@@ -486,7 +628,7 @@
   th,
   td {
     text-align: left;
-    padding: 10px 12px 10px 0;
+    padding: 10px 16px 10px 0;
     border-bottom: 1px solid var(--line);
     white-space: nowrap;
   }
@@ -502,50 +644,18 @@
     font-size: 15px;
   }
 
-  .num {
+  .num-col {
     text-align: right;
+    padding-right: 0;
   }
 
-  .scroll {
-    overflow-x: auto;
-  }
+  /* --- works with, install ----------------------------------------------- */
 
-  .plain {
-    margin: 0;
-    padding: 0;
-    list-style: none;
-  }
-
-  .plain a {
-    display: inline-flex;
-    min-height: 44px;
-    align-items: center;
-    font-weight: 500;
-  }
-
-  @media (width >= 900px) {
-    :root {
-      --inst-h: 200px;
-    }
-
-    .seg > b {
-      display: block;
-      position: absolute;
-      top: calc(100% + 14px);
-      left: 4px;
-      font: 500 12px / 1.3 var(--mono);
-      white-space: nowrap;
-    }
-
-    .seg > b em {
-      display: block;
-      font-style: normal;
-      color: var(--mute);
-    }
-
-    .ticks {
-      margin-bottom: 34px;
-    }
+  .cols h3 {
+    margin-bottom: 12px;
+    font-size: 17px;
+    font-weight: 600;
+    letter-spacing: -0.01em;
   }
 
   @media (width < 600px) {
@@ -561,48 +671,18 @@
     }
 
     pre {
+      padding: 16px;
       font-size: 13px;
     }
-  }
-}
 
-/* Scroll-driven fills. main.ts sets --a/--b (percent of the document scroll)
-   on each .seg from measured section positions, and adds .sd to <html> only
-   when the engine supports scroll() timelines. */
-@layer motion {
-  @keyframes fill {
-    from {
-      transform: translateX(-100%);
-    }
-    to {
-      transform: translateX(0);
+    .readout b {
+      font-size: 16px;
     }
   }
 
-  /* Visible only while its own fill is moving. */
-  @keyframes edge {
-    from,
-    to {
-      opacity: 0;
-    }
-    0.5%,
-    99.5% {
-      opacity: 1;
-    }
-  }
-
-  @supports (animation-timeline: scroll()) {
-    .sd .seg > i {
-      animation: fill linear both;
-      animation-timeline: scroll(root block);
-      animation-range: var(--a, 0%) var(--b, 0%);
-    }
-
-    .sd .seg > i::after {
-      opacity: 1;
-      animation: edge linear both;
-      animation-timeline: scroll(root block);
-      animation-range: var(--a, 0%) var(--b, 0%);
+  @media (prefers-reduced-motion: reduce) {
+    .pulse {
+      animation: none;
     }
   }
 }

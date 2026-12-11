@@ -1,45 +1,38 @@
-// Scroll position source for the frame-loop effects, plus desktop smooth
-// scrolling.
+// Desktop smooth scrolling.
 //
-// `scroll.y` is the value every scroll-linked effect reads inside the loop, so
-// nothing queries layout per frame. On wheel/trackpad desktops (fine pointer,
-// hover, no reduced motion) wheel input is eased toward a target inside the
-// Tempus loop at order -1, before anything reads it. Touch, keyboard, the
-// scrollbar, anchors and find-in-page keep native scrolling; a native scroll
-// that the scroller didn't cause re-syncs its target.
+// On wheel/trackpad desktops (fine pointer, hover, no reduced motion) wheel
+// input is eased toward a target inside the Tempus loop at order -1, before
+// anything else in the frame. Touch, keyboard, the scrollbar, anchors and
+// find-in-page keep native scrolling; a native scroll that the scroller didn't
+// cause re-syncs its target. While the visitor has paused the loop, the wheel
+// scrolls natively too.
 
 import Tempus from 'tempus'
-import { reducedMotion, wake } from './loop'
+import { isPaused, onState, reducedMotion, wake } from './loop'
 
 // Fraction of the remaining distance covered per 60 Hz frame.
 const EASE = 0.12
 const LINE_HEIGHT = 16
 
-type Listener = () => void
+// How far the page can scroll. Measured when the page's size changes, so the
+// wheel handler never reads layout.
+let max = 0
 
-export const scroll = {
-  y: window.scrollY,
-  max: 0,
-  listeners: new Set<Listener>(),
-  onChange(listener: Listener) {
-    this.listeners.add(listener)
-  },
+function measure() {
+  max = Math.max(0, document.documentElement.scrollHeight - window.innerHeight)
 }
+new ResizeObserver(measure).observe(document.body)
+addEventListener('resize', measure, { passive: true })
 
-function emit() {
-  for (const listener of scroll.listeners) listener()
-}
-
-export function measureScroll() {
-  scroll.max = Math.max(
-    0,
-    document.documentElement.scrollHeight - window.innerHeight
-  )
-}
-
-let target = scroll.y
-let current = scroll.y
+let target = window.scrollY
+let current = target
 let smoothing = false
+
+// A pause or a rest ends any glide in progress, so it can't resume later
+// toward a position the visitor has since left.
+onState((state) => {
+  if (state !== 'running') smoothing = false
+})
 
 addEventListener(
   'scroll',
@@ -51,11 +44,6 @@ addEventListener(
       smoothing = false
       target = current = y
     }
-    if (y !== scroll.y) {
-      scroll.y = y
-      emit()
-    }
-    wake()
   },
   { passive: true }
 )
@@ -63,7 +51,7 @@ addEventListener(
 const fineWheel = matchMedia('(hover: hover) and (pointer: fine)')
 
 function smoothEnabled() {
-  return fineWheel.matches && !reducedMotion.matches
+  return fineWheel.matches && !reducedMotion.matches && !isPaused()
 }
 
 function scrollableAncestor(el: EventTarget | null, dx: number, dy: number) {
@@ -100,7 +88,7 @@ addEventListener(
           : 1
     event.preventDefault()
     if (!smoothing) target = current = window.scrollY
-    target = Math.min(scroll.max, Math.max(0, target + event.deltaY * unit))
+    target = Math.min(max, Math.max(0, target + event.deltaY * unit))
     smoothing = true
     wake()
   },
@@ -119,5 +107,5 @@ Tempus.add(
     window.scrollTo(0, current)
     wake()
   },
-  { order: -1, label: 'smooth-scroll' }
+  { order: -1, label: 'scroll' }
 )
