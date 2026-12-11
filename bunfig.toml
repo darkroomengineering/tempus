@@ -1,0 +1,5 @@
+[test]
+# Browser stand-ins (rAF, document, IntersectionObserver) must exist before
+# Tempus is imported, since it captures requestAnimationFrame at load time.
+preload = ["./packages/core/test/fake-dom.ts"]
+root = "./packages"

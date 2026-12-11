@@ -118,6 +118,26 @@ animate
 render
 ```
 
+### Pause When Not Visible
+
+Pass `visible` to skip a callback while nobody can see it. Tempus watches the element with a shared `IntersectionObserver` and listens for the tab being hidden, so gating many callbacks stays cheap.
+
+```javascript
+// Pause while the canvas is off screen or the tab is hidden
+Tempus.add(renderScene, { visible: canvas })
+
+// Only pause while the tab is hidden
+Tempus.add(updateTicker, { visible: true })
+
+// Start a bit before the element scrolls in, once half of it is visible,
+// and keep running in a hidden tab
+Tempus.add(renderScene, {
+  visible: { element: canvas, rootMargin: '200px', threshold: 0.5, page: false },
+})
+```
+
+When a paused callback resumes, its first `deltaTime` is one normal frame (or one interval of its `fps`), not the whole time it was paused, so animations driven by `deltaTime` carry on where they stopped instead of jumping. An element-gated callback doesn't run until the observer first reports the element on screen. With `useTempus`, `visible` (or `visible.element`) can also be a React ref.
+
 ### Idle Pattern (frame budget)
 
 `state.budget()` returns the milliseconds left in the current frame before it exceeds the budget (`1000 / Tempus.targetFps`, default 60fps ≈ 16.67ms). It's the live equivalent of `requestIdleCallback`'s `timeRemaining()`, so you can gate optional or expensive work and avoid blocking the main thread:
@@ -246,6 +266,7 @@ Adds an animation callback to the loop.
   - `priority`: `number` - **Deprecated** alias for `order`
   - `fps`: `number | string` (default: Infinity) - Target frame rate. A number throttles to that absolute FPS; a string like `'50%'` runs at a fraction of the system frame rate
   - `label`: `string` - Optional name shown in `Tempus.inspect()` and the profiler overlay
+  - `visible`: `boolean | Element | { element?, rootMargin?, threshold?, page? }` (default: always run) - Pause the callback while it can't be seen. `true` pauses while the tab is hidden; an `Element` also pauses while it is off screen. `rootMargin` (default `'0px'`) and `threshold` (default `0`) tune the `IntersectionObserver`; `page: false` ignores the tab being hidden
 - **Returns**: `() => void` - Unsubscribe function
 
 ### Tempus.play()
@@ -285,6 +306,7 @@ Returns a `TempusCallbackInfo[]` timing snapshot of every active callback (both 
 - `order`: `number`
 - `fps`: `number | string`
 - `source`: `'add' | 'patch'`
+- `visible`: `boolean` - `false` while a callback is paused by its `visible` option
 
 ### Tempus.patch()
 
