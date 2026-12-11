@@ -1,0 +1,21 @@
+{
+  "name": "tempus",
+  "version": "1.1.0",
+  "description": "Skills for Tempus, the single requestAnimationFrame loop by Darkroom Engineering: set it up, wire Lenis, GSAP and Three.js to it, and audit and optimize a site's rAF loops.",
+  "author": {
+    "name": "Darkroom Engineering",
+    "url": "https://darkroom.engineering"
+  },
+  "homepage": "https://github.com/darkroomengineering/tempus",
+  "repository": "https://github.com/darkroomengineering/tempus",
+  "license": "MIT",
+  "keywords": [
+    "tempus",
+    "requestanimationframe",
+    "raf",
+    "animation",
+    "performance",
+    "lenis",
+    "gsap"
+  ]
+}
