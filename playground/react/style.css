@@ -1,0 +1,15 @@
+#late-box {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 16px;
+  min-height: 200vh;
+  padding: 80px 24px;
+  font-family: monospace;
+}
+
+#late-box .box {
+  width: 100px;
+  height: 100px;
+  background: #e30613;
+}
