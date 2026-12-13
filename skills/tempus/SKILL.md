@@ -58,7 +58,9 @@ const unsubscribe = Tempus.add(
 unsubscribe()
 ```
 
-Other members: `Tempus.play()`, `Tempus.pause()`, `Tempus.restart()`, `Tempus.isPlaying`, `Tempus.targetFps` (default `60`, sets what `budget()` measures against), `Tempus.fps` (measured), `Tempus.usage`, `Tempus.inspect()`, `Tempus.patch()`, `Tempus.unpatch()`.
+Other members: `Tempus.play()`, `Tempus.pause()`, `Tempus.restart()`, `Tempus.isPlaying`, `Tempus.targetFps` (default `60`, sets what `budget()` measures against), `Tempus.fps` (measured), `Tempus.usage`, `Tempus.inspect()`, `Tempus.patch()`, `Tempus.unpatch()`, `Tempus.onError`.
+
+Errors: every callback runs in its own `try/catch`, so one that throws (or an `async` one that rejects) doesn't stop the rest of the frame. By default the error goes to the global `reportError()`, like any uncaught error. To handle it yourself, set `Tempus.onError = (error, { label, source }) => {}` (`source` is `'add'` or `'patch'`); don't wrap each callback in its own `try/catch`. A callback that keeps failing is reported once, not every frame.
 
 ## React
 
