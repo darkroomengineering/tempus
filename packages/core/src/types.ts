@@ -33,3 +33,10 @@ export type TempusCallbackInfo = {
   fps: number | string
   source: 'add' | 'patch'
 }
+
+// Receives any error thrown by a callback. `label` is the callback's label (or
+// the absorbed loop's function name), `source` says how it was registered.
+export type TempusErrorHandler = (
+  error: unknown,
+  info: { label: string; source: 'add' | 'patch' }
+) => void
