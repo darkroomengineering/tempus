@@ -164,7 +164,19 @@ Tempus.patch()
 Tempus.unpatch()
 ```
 
-Patching absorbs **every** native `requestAnimationFrame` call — including loops inside third-party and minified libraries — into the single shared loop, with no name detection or string matching. Re-registering callbacks run on the next frame (matching native one-shot rAF semantics), and a throwing callback is caught and logged so it can't take down the rest of the frame.
+Patching absorbs **every** native `requestAnimationFrame` call — including loops inside third-party and minified libraries — into the single shared loop, with no name detection or string matching. Re-registering callbacks run on the next frame (matching native one-shot rAF semantics), and a throwing callback is caught and reported (see [Error Handling](#error-handling)) so it can't take down the rest of the frame.
+
+### Error Handling
+
+Every callback runs in its own `try/catch`, so one that throws doesn't stop the callbacks after it in the same frame. Errors go to `console.error` by default; set `Tempus.onError` to send them somewhere else:
+
+```js
+Tempus.onError = (error, { label, source }) => {
+  Sentry.captureException(error, { tags: { tempus: label, source } })
+}
+```
+
+`label` is the callback's label (or the function name of a loop absorbed by `patch()`), and `source` is `'add'` or `'patch'`.
 
 ### Labelling Callbacks
 
@@ -275,6 +287,10 @@ Resets the clock's elapsed time to `0` and resumes the loop.
 ### Tempus.usage
 
 `number` - Fraction of the last frame's delta spent inside Tempus callbacks (`duration / deltaTime`).
+
+### Tempus.onError
+
+`(error, { label, source }) => void` - Called when a callback throws. Defaults to logging with `console.error`.
 
 ### Tempus.inspect()
 

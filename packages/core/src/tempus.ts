@@ -5,6 +5,7 @@ import Clock from './clock'
 import type {
   TempusCallback,
   TempusCallbackInfo,
+  TempusErrorHandler,
   TempusOptions,
   TempusState,
   UID,
@@ -205,6 +206,12 @@ class TempusImpl {
   // budget is ~16.67ms; callbacks call `state.budget()` to see how much of it
   // is left and decide whether to do expensive work this frame.
   targetFps = 60
+
+  // Called when a callback throws. Every callback runs in its own try/catch, so
+  // one failing callback is reported here and the rest of the frame still runs.
+  // Defaults to console.error.
+  onError?: TempusErrorHandler
+
   private frameStartTime = performance.now()
 
   get frameBudget() {
@@ -315,6 +322,24 @@ class TempusImpl {
     console.warn('Tempus.add: fps is not a number or a string ending with "%"')
   }
 
+  private reportError(error: unknown, label: string, source: 'add' | 'patch') {
+    if (this.onError) {
+      try {
+        this.onError(error, { label, source })
+        return
+      } catch (handlerError) {
+        // A throwing handler must not break the loop either; fall through to
+        // the default report and log the handler's own error alongside it.
+        console.error('Tempus.onError threw', handlerError)
+      }
+    }
+
+    console.error(
+      `Tempus: ${source === 'patch' ? 'rAF ' : ''}callback${label ? ` "${label}"` : ''} threw`,
+      error
+    )
+  }
+
   private getQueue() {
     if (this.queueRevision !== Framerate.revision) {
       this.queue = Object.values(this.framerates)
@@ -372,7 +397,11 @@ class TempusImpl {
         this.state.deltaTime = framerate.dueDeltaTime
 
         const duration = stopwatch(() => {
-          entry.callback(this.state)
+          try {
+            entry.callback(this.state)
+          } catch (error) {
+            this.reportError(error, entry.label, 'add')
+          }
         })
 
         pushSample(entry.samples, duration)
@@ -432,7 +461,7 @@ class TempusImpl {
             try {
               callback(now)
             } catch (error) {
-              console.error('Tempus.patch: rAF callback threw', error)
+              this.reportError(error, meta.label, 'patch')
             }
           })
 
