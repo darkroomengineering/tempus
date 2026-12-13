@@ -1,8 +1,10 @@
 // Visibility gating for Tempus.add({ visible }).
 //
 // A gated callback is skipped (paused) while its element is off screen and/or
-// while the page is hidden, and flagged so its first run after resuming gets a
-// sane deltaTime instead of the whole time it spent paused.
+// while the page is hidden, and flagged on resume so Tempus can clamp its
+// first deltaTime. That clamp matters after the page was hidden, when the
+// frame's own delta spans the whole gap; after an off-screen pause the delta
+// is already normal, because the callback's fps bucket kept ticking.
 //
 // One IntersectionObserver is shared per (rootMargin, threshold) pair, and one
 // visibilitychange listener is shared by every gated callback, so gating N
@@ -169,11 +171,13 @@ export function watchVisibility(
 
   const gate: Gate = { target, intersecting: false, hasElement, page }
 
-  if (page) watchPage(gate)
+  // Element first: the IntersectionObserver constructor throws on an invalid
+  // rootMargin or threshold, and nothing must be left registered when it does.
   const unwatchElement =
     hasElement && element
       ? watchElement(gate, element, rootMargin, threshold)
       : undefined
+  if (page) watchPage(gate)
 
   // Compute the starting state without flagging a "resume": the callback has
   // never run, so there's no paused gap to hide.

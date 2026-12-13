@@ -418,9 +418,11 @@ class TempusImpl {
 
         let entryDelta = framerate.dueDeltaTime
         if (entry.resumed) {
-          // First run after a pause: report one normal run's worth of time,
-          // not everything that elapsed while paused, so animations driven by
-          // deltaTime don't jump.
+          // First run after a pause: report at most one normal run's worth
+          // of time, so animations driven by deltaTime don't jump. This only
+          // bites after the page was hidden (the frame's delta then spans the
+          // whole gap); after an off-screen pause the bucket's delta is
+          // already normal, because the bucket kept ticking.
           entry.resumed = false
           const frameDelta = this.previousDeltaTime || deltaTime
           if (frameDelta) {

@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, test } from 'bun:test'
 import Tempus from '../index'
 import {
+  breakIntersectionObserver,
   createElement,
   fakeDocument,
   frame,
@@ -45,6 +46,9 @@ describe('visible: Element', () => {
     expect(deltas.length).toBe(1)
   })
 
+  // Note: this would hold even without the resume clamp. deltaTime is tracked
+  // per fps bucket, and the bucket keeps ticking while one of its callbacks
+  // is paused. The clamp is what the hidden-page test below exercises.
   test('pauses off screen and resumes with one frame of deltaTime', () => {
     const element = createElement()
     const { deltas } = track({ visible: element })
@@ -100,6 +104,47 @@ describe('visible: Element', () => {
     const { deltas } = track({ visible: element })
     frame()
     expect(deltas.length).toBe(1)
+  })
+
+  test('threshold: runs only while enough of the element is on screen', () => {
+    const element = createElement()
+    const { deltas } = track({ visible: { element, threshold: 0.5 } })
+
+    setIntersecting(element, true, 0.2)
+    frame()
+    expect(deltas.length).toBe(0)
+
+    setIntersecting(element, true, 0.5)
+    frame()
+    expect(deltas.length).toBe(1)
+
+    setIntersecting(element, true, 0.4)
+    frame()
+    expect(deltas.length).toBe(1)
+  })
+
+  test('invalid observer options throw and leave nothing registered', () => {
+    const rows = Tempus.inspect().length
+    const restore = breakIntersectionObserver()
+    try {
+      expect(() =>
+        Tempus.add(() => {}, {
+          visible: { element: createElement(), rootMargin: 'nope' },
+        })
+      ).toThrow()
+    } finally {
+      restore()
+    }
+    expect(fakeDocument.listenerCount).toBe(0)
+    expect(Tempus.inspect().length).toBe(rows)
+  })
+
+  test('unsubscribing twice is safe', () => {
+    const before = observers.length
+    const { remove } = track({ visible: createElement() })
+    remove()
+    remove()
+    expect(observers.length).toBe(before)
   })
 
   test('respects order across gated and ungated callbacks', () => {
@@ -174,6 +219,22 @@ describe('throttled buckets', () => {
     const resumed = deltas.slice(before)
     expect(resumed.length).toBeGreaterThan(0)
     expect(resumed[0]!).toBeLessThanOrEqual(1000 / 30)
+  })
+
+  test("a '50%' callback resumes with its own two-frame interval", () => {
+    const { deltas } = track({ visible: true, fps: '50%' })
+    for (let i = 0; i < 6; i++) frame(16)
+    expect(deltas.length).toBeGreaterThan(1)
+    expect(deltas.at(-1)).toBe(32)
+    const before = deltas.length
+
+    fakeDocument.setHidden(true)
+    fakeDocument.setHidden(false)
+    frame(5000)
+    frame(16)
+    const resumed = deltas.slice(before)
+    expect(resumed.length).toBe(1)
+    expect(resumed[0]).toBe(32)
   })
 })
 

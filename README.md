@@ -136,7 +136,14 @@ Tempus.add(renderScene, {
 })
 ```
 
-When a paused callback resumes, its first `deltaTime` is one normal frame (or one interval of its `fps`), not the whole time it was paused, so animations driven by `deltaTime` carry on where they stopped instead of jumping. An element-gated callback doesn't run until the observer first reports the element on screen. With `useTempus`, `visible` (or `visible.element`) can also be a React ref.
+A callback that was off screen resumes with a normal `deltaTime`: one frame, or one interval of its `fps`. After the tab was hidden, a gated callback's first `deltaTime` is also clamped to that, instead of the whole time the tab was away, so animations driven by `deltaTime` carry on where they stopped. Callbacks without `visible` still receive the full gap.
+
+Notes:
+
+- An element-gated callback doesn't run until the observer first reports the element on screen, which is about one frame after it is added or scrolls in. Use `rootMargin` to start a little early.
+- With `threshold`, an element taller than the viewport may never reach the fraction you ask for, and then its callback never runs.
+- An invalid `rootMargin` or `threshold` throws, like `new IntersectionObserver()` does.
+- With `useTempus`, `visible` (or `visible.element`) can also be a React ref. While the ref is empty the callback doesn't run; it starts once the element is rendered.
 
 ### Idle Pattern (frame budget)
 

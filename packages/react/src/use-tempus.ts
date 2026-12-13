@@ -1,35 +1,15 @@
 'use client'
 
-import { type RefObject, useEffect, useRef } from 'react'
-import type {
-  TempusCallback,
-  TempusOptions,
-  TempusVisibleOptions,
-} from 'tempus'
+import { useEffect, useRef } from 'react'
+import type { TempusCallback, TempusOptions } from 'tempus'
 import Tempus from 'tempus'
-
-type VisibleTarget = Element | RefObject<Element | null> | null | undefined
+import { resolveVisible, type UseTempusVisible } from './resolve-visible'
 
 type UseTempusOptions = Omit<TempusOptions, 'visible'> & {
   // Same as Tempus.add's `visible`, but `element` (or `visible` itself) may
-  // also be a React ref: it is read inside the effect, once mounted.
-  visible?:
-    | boolean
-    | VisibleTarget
-    | (Omit<TempusVisibleOptions, 'element'> & { element?: VisibleTarget })
-}
-
-function isElement(value: unknown): value is Element {
-  return typeof Element !== 'undefined' && value instanceof Element
-}
-
-function isRef(value: unknown): value is RefObject<Element | null> {
-  return (
-    typeof value === 'object' &&
-    value !== null &&
-    'current' in value &&
-    !isElement(value)
-  )
+  // also be a React ref. While the ref is empty the callback doesn't run; it
+  // starts once the element is there on a later render of this component.
+  visible?: UseTempusVisible
 }
 
 function useTempus(callback: TempusCallback, options?: UseTempusOptions) {
@@ -39,57 +19,53 @@ function useTempus(callback: TempusCallback, options?: UseTempusOptions) {
   const callbackRef = useRef(callback)
   callbackRef.current = callback
 
-  // Depend on the option values themselves so an inline options object doesn't
-  // resubscribe on every render. (Not JSON.stringify: it turns Infinity and
-  // -Infinity into null, so e.g. order: Infinity -> -Infinity went unnoticed.)
   const { order, priority, fps, label, visible } = options ?? {}
 
-  // Flatten `visible` into primitives and stable references, for the same
-  // reason: an inline `{ element: ref, rootMargin: '100px' }` must not
-  // resubscribe every render.
-  const isOptionsObject =
-    typeof visible === 'object' &&
-    visible !== null &&
-    !isElement(visible) &&
-    !isRef(visible)
-  const visibleOptions = isOptionsObject
-    ? (visible as Exclude<UseTempusOptions['visible'], VisibleTarget | boolean>)
-    : undefined
-  const flag = typeof visible === 'boolean' ? visible : undefined
-  const target: VisibleTarget = visibleOptions
-    ? visibleOptions.element
-    : (visible as VisibleTarget)
-  const rootMargin = visibleOptions?.rootMargin
-  const threshold = visibleOptions?.threshold
-  const page = visibleOptions?.page
+  const subscription = useRef<{
+    key: unknown[]
+    remove: (() => void) | undefined
+  } | null>(null)
 
+  // Runs after every render and resubscribes only when an option value really
+  // changed. Not a dependency array, for two reasons:
+  // - a ref's element is only known after commit, and can appear or change on
+  //   any later render without the ref object itself changing;
+  // - comparing the values themselves means an inline options object doesn't
+  //   resubscribe on every render. (Not JSON.stringify: it turns Infinity and
+  //   -Infinity into null, so e.g. order: Infinity -> -Infinity went unnoticed.)
   useEffect(() => {
-    let resolved: TempusOptions['visible'] = flag
-    if (flag === undefined) {
-      const element = isRef(target) ? target.current : target
-      if (element || isOptionsObject) {
-        resolved = { element, rootMargin, threshold, page }
-      }
+    const resolved = resolveVisible(visible)
+    const key = [order, priority, fps, label, resolved.pending, ...resolved.key]
+
+    const current = subscription.current
+    if (
+      current &&
+      current.key.length === key.length &&
+      current.key.every((value, i) => Object.is(value, key[i]))
+    ) {
+      return
     }
 
-    return Tempus.add(
-      (...args) => {
-        callbackRef.current(...args)
-      },
-      { order, priority, fps, label, visible: resolved }
-    )
-  }, [
-    order,
-    priority,
-    fps,
-    label,
-    flag,
-    target,
-    isOptionsObject,
-    rootMargin,
-    threshold,
-    page,
-  ])
+    current?.remove?.()
+    subscription.current = {
+      key,
+      remove: resolved.pending
+        ? undefined
+        : Tempus.add(
+            (...args) => {
+              callbackRef.current(...args)
+            },
+            { order, priority, fps, label, visible: resolved.visible }
+          ),
+    }
+  })
+
+  useEffect(() => {
+    return () => {
+      subscription.current?.remove?.()
+      subscription.current = null
+    }
+  }, [])
 }
 
 export type { UseTempusOptions }

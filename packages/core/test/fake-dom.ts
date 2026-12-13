@@ -92,11 +92,30 @@ export function frame(ms = 16) {
   for (const cb of batch) cb(now)
 }
 
-// Report an element's intersection on every observer watching it.
-export function setIntersecting(element: Element, isIntersecting: boolean) {
+// Report an element's intersection on every observer watching it. `ratio` is
+// the fraction of the element on screen (defaults to all of it).
+export function setIntersecting(
+  element: Element,
+  isIntersecting: boolean,
+  ratio = 1
+) {
   for (const observer of [...observers]) {
     if (observer.elements.has(element)) {
-      observer.report(element, isIntersecting)
+      observer.report(element, isIntersecting, ratio)
     }
+  }
+}
+
+// Make `new IntersectionObserver()` throw, as browsers do for an invalid
+// rootMargin or threshold. Returns a function that restores it.
+export function breakIntersectionObserver() {
+  const real = g.IntersectionObserver
+  g.IntersectionObserver = class {
+    constructor() {
+      throw new SyntaxError('invalid rootMargin')
+    }
+  }
+  return () => {
+    g.IntersectionObserver = real
   }
 }
