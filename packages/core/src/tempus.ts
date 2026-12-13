@@ -29,6 +29,10 @@ if (isClient) {
   ;(window as any).tempusVersion = version
 }
 
+function isThenable(value: unknown): value is PromiseLike<unknown> {
+  return !!value && typeof (value as { then?: unknown }).then === 'function'
+}
+
 function stopwatch(callback: () => void) {
   const now = performance.now()
   callback()
@@ -66,6 +70,9 @@ type CallbackEntry = {
   // Cleared by remove() so a callback unsubscribed mid-frame is skipped even
   // though the frame is still iterating the array it used to be in.
   active: boolean
+  // Set while the callback keeps throwing, so a callback that fails on every
+  // run is reported once per streak instead of once per frame.
+  failing: boolean
 }
 
 class Framerate {
@@ -169,7 +176,15 @@ class Framerate {
     // reshuffle the array the current frame is iterating.
     this.callbacks = [
       ...this.callbacks,
-      { callback, order, uid, label, samples: [], active: true },
+      {
+        callback,
+        order,
+        uid,
+        label,
+        samples: [],
+        active: true,
+        failing: false,
+      },
     ].sort((a, b) => a.order - b.order)
     Framerate.revision++
 
@@ -207,9 +222,11 @@ class TempusImpl {
   // is left and decide whether to do expensive work this frame.
   targetFps = 60
 
-  // Called when a callback throws. Every callback runs in its own try/catch, so
-  // one failing callback is reported here and the rest of the frame still runs.
-  // Defaults to console.error.
+  // Called when a callback throws (or returns a promise that rejects). Every
+  // callback runs in its own try/catch, so one failing callback is reported
+  // here and the rest of the frame still runs. Without a handler the error is
+  // passed to the global reportError(), so window.onerror and error trackers
+  // see it exactly as they would an uncaught error.
   onError?: TempusErrorHandler
 
   private frameStartTime = performance.now()
@@ -240,6 +257,10 @@ class TempusImpl {
   private patchMeta = new WeakMap<FrameRequestCallback, PatchEntry>()
   private patchEntries: PatchEntry[] = []
   private patchAnonCount = 0
+  // Last frame each absorbed loop threw on, keyed by function name or source
+  // text rather than identity: a loop that passes a fresh closure to rAF every
+  // frame would otherwise look like a new callback each time it fails.
+  private patchFailures = new Map<string, number>()
 
   constructor() {
     const impl = this
@@ -322,22 +343,66 @@ class TempusImpl {
     console.warn('Tempus.add: fps is not a number or a string ending with "%"')
   }
 
-  private reportError(error: unknown, label: string, source: 'add' | 'patch') {
+  // Hands an error to onError, or to the global error reporting when there is
+  // no handler (or the handler itself fails).
+  private handleError(error: unknown, label: string, source: 'add' | 'patch') {
     if (this.onError) {
-      try {
-        this.onError(error, { label, source })
-        return
-      } catch (handlerError) {
-        // A throwing handler must not break the loop either; fall through to
-        // the default report and log the handler's own error alongside it.
+      const handlerFailed = (handlerError: unknown) => {
+        // A failing handler must not break the loop either: log its own error
+        // and fall back to the default report for the original one.
         console.error('Tempus.onError threw', handlerError)
+        this.reportUncaught(error, label, source)
       }
+
+      try {
+        const result: unknown = this.onError(error, { label, source })
+        if (isThenable(result)) result.then(undefined, handlerFailed)
+      } catch (handlerError) {
+        handlerFailed(handlerError)
+      }
+      return
+    }
+
+    this.reportUncaught(error, label, source)
+  }
+
+  // Default report: surface the error like any uncaught one (window.onerror,
+  // the `error` event, dev overlays, error trackers) without unwinding the
+  // frame. console.error is the fallback where reportError doesn't exist.
+  private reportUncaught(
+    error: unknown,
+    label: string,
+    source: 'add' | 'patch'
+  ) {
+    if (typeof globalThis.reportError === 'function') {
+      globalThis.reportError(error)
+      return
     }
 
     console.error(
       `Tempus: ${source === 'patch' ? 'rAF ' : ''}callback${label ? ` "${label}"` : ''} threw`,
       error
     )
+  }
+
+  // A Tempus.add() callback threw or rejected. Reported once per streak: the
+  // flag is cleared the next time the callback completes without an error.
+  private failAdd(entry: CallbackEntry, error: unknown) {
+    if (entry.failing) return
+    entry.failing = true
+    this.handleError(error, entry.label || entry.callback.name, 'add')
+  }
+
+  // An absorbed rAF callback threw or rejected. Absorbed loops run on every
+  // frame, so a failure on the frame right after the previous one is the same
+  // streak and is not reported again.
+  private failPatch(callback: FrameRequestCallback, error: unknown) {
+    const key = callback.name || callback.toString()
+    const frame = this.frameCount
+    const last = this.patchFailures.get(key)
+    this.patchFailures.set(key, frame)
+    if (last !== undefined && frame - last <= 1) return
+    this.handleError(error, callback.name, 'patch')
   }
 
   private getQueue() {
@@ -362,8 +427,9 @@ class TempusImpl {
     // - pause() / restart() called from inside a callback cancel the frame
     //   that is actually pending (rather than the one already running, which
     //   left the loop alive and let a later play() start a second loop);
-    // - a callback that throws can't take the whole loop down with it. The
-    //   error still surfaces, but the next frame is already scheduled.
+    // - nothing that throws in here can take the loop down with it. Callbacks
+    //   are caught one by one below (see handleError), so this only matters
+    //   for errors outside of them.
     this.rafId = originalRAF(this.raf)
 
     this.clock.update(browserElapsed)
@@ -396,15 +462,34 @@ class TempusImpl {
 
         this.state.deltaTime = framerate.dueDeltaTime
 
-        const duration = stopwatch(() => {
-          try {
-            entry.callback(this.state)
-          } catch (error) {
-            this.reportError(error, entry.label, 'add')
-          }
-        })
+        // Timed by hand rather than with stopwatch() so the error is reported
+        // after the sample is taken: time spent in onError is not the
+        // callback's cost.
+        let result: unknown
+        let error: unknown
+        let threw = false
+        const start = performance.now()
+        try {
+          result = entry.callback(this.state)
+        } catch (thrown) {
+          error = thrown
+          threw = true
+        }
+        pushSample(entry.samples, performance.now() - start)
 
-        pushSample(entry.samples, duration)
+        if (threw) {
+          this.failAdd(entry, error)
+        } else if (isThenable(result)) {
+          // async callback: its rejection is an error too.
+          result.then(
+            () => {
+              entry.failing = false
+            },
+            (rejection) => this.failAdd(entry, rejection)
+          )
+        } else {
+          entry.failing = false
+        }
       }
 
       this.state.deltaTime = deltaTime
@@ -457,16 +542,26 @@ class TempusImpl {
             this.patchEntries.push(meta)
           }
 
-          const duration = stopwatch(() => {
-            try {
-              callback(now)
-            } catch (error) {
-              this.reportError(error, meta.label, 'patch')
-            }
-          })
-
-          pushSample(meta.samples, duration)
+          let result: unknown
+          let error: unknown
+          let threw = false
+          const start = performance.now()
+          try {
+            result = callback(now)
+          } catch (thrown) {
+            error = thrown
+            threw = true
+          }
+          pushSample(meta.samples, performance.now() - start)
           meta.lastFrame = frame
+
+          if (threw) {
+            this.failPatch(callback, error)
+          } else if (isThenable(result)) {
+            result.then(undefined, (rejection) =>
+              this.failPatch(callback, rejection)
+            )
+          }
         }
 
         this.rafBatch = undefined
@@ -516,6 +611,7 @@ class TempusImpl {
     this.patchMeta = new WeakMap()
     this.patchEntries = []
     this.patchAnonCount = 0
+    this.patchFailures.clear()
     this.patched = false
   }
 

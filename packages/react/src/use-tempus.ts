@@ -18,9 +18,9 @@ function useTempus(callback: TempusCallback, options?: TempusOptions) {
 
   useEffect(() => {
     return Tempus.add(
-      (...args) => {
-        callbackRef.current(...args)
-      },
+      // Return the result so an async callback's rejection reaches Tempus
+      // (and Tempus.onError) instead of becoming an unhandled rejection.
+      (...args) => callbackRef.current(...args),
       { order, priority, fps, label }
     )
   }, [order, priority, fps, label])

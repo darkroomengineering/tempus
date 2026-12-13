@@ -168,7 +168,7 @@ Patching absorbs **every** native `requestAnimationFrame` call — including loo
 
 ### Error Handling
 
-Every callback runs in its own `try/catch`, so one that throws doesn't stop the callbacks after it in the same frame. Errors go to `console.error` by default; set `Tempus.onError` to send them somewhere else:
+Every callback runs in its own `try/catch`, so one that throws doesn't stop the callbacks after it in the same frame. By default the error is passed to the global [`reportError()`](https://developer.mozilla.org/en-US/docs/Web/API/Window/reportError), so it shows up exactly like an uncaught error: in the console, in `window.onerror`, and in error trackers such as Sentry. Set `Tempus.onError` to handle errors yourself instead:
 
 ```js
 Tempus.onError = (error, { label, source }) => {
@@ -176,7 +176,11 @@ Tempus.onError = (error, { label, source }) => {
 }
 ```
 
-`label` is the callback's label (or the function name of a loop absorbed by `patch()`), and `source` is `'add'` or `'patch'`.
+- `label` is the callback's `label`, falling back to its function name. For loops absorbed by `patch()` it is the function name. It is `''` when there is neither.
+- `source` is `'add'` or `'patch'`.
+- A callback that keeps failing is reported **once**, not on every frame. It is reported again if it runs cleanly and then fails again.
+- `async` callbacks are covered too: a returned promise that rejects is reported the same way.
+- If `onError` itself throws or rejects, that is logged and the original error falls back to the default report.
 
 ### Labelling Callbacks
 
@@ -290,7 +294,7 @@ Resets the clock's elapsed time to `0` and resumes the loop.
 
 ### Tempus.onError
 
-`(error, { label, source }) => void` - Called when a callback throws. Defaults to logging with `console.error`.
+`(error, { label, source }) => void` - Called when a callback throws or returns a promise that rejects, once per failure streak. Unset by default, in which case errors go to the global `reportError()`. See [Error Handling](#error-handling).
 
 ### Tempus.inspect()
 

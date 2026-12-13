@@ -34,8 +34,10 @@ export type TempusCallbackInfo = {
   source: 'add' | 'patch'
 }
 
-// Receives any error thrown by a callback. `label` is the callback's label (or
-// the absorbed loop's function name), `source` says how it was registered.
+// Receives any error thrown by a callback, or the rejection of a promise it
+// returned. `label` is the callback's label, falling back to its function name
+// (the function name alone for loops absorbed by patch()); it is '' when there
+// is neither. `source` says how the callback was registered.
 export type TempusErrorHandler = (
   error: unknown,
   info: { label: string; source: 'add' | 'patch' }
