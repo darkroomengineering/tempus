@@ -191,7 +191,23 @@ Tempus.patch()
 Tempus.unpatch()
 ```
 
-Patching absorbs **every** native `requestAnimationFrame` call — including loops inside third-party and minified libraries — into the single shared loop, with no name detection or string matching. Re-registering callbacks run on the next frame (matching native one-shot rAF semantics), and a throwing callback is caught and logged so it can't take down the rest of the frame.
+Patching absorbs **every** native `requestAnimationFrame` call — including loops inside third-party and minified libraries — into the single shared loop, with no name detection or string matching. Re-registering callbacks run on the next frame (matching native one-shot rAF semantics), and a throwing callback is caught and reported (see [Error Handling](#error-handling)) so it can't take down the rest of the frame.
+
+### Error Handling
+
+Every callback runs in its own `try/catch`, so one that throws doesn't stop the callbacks after it in the same frame. By default the error is passed to the global [`reportError()`](https://developer.mozilla.org/en-US/docs/Web/API/Window/reportError), so it shows up exactly like an uncaught error: in the console, in `window.onerror`, and in error trackers such as Sentry. Set `Tempus.onError` to handle errors yourself instead:
+
+```js
+Tempus.onError = (error, { label, source }) => {
+  Sentry.captureException(error, { tags: { tempus: label, source } })
+}
+```
+
+- `label` is the callback's `label`, falling back to its function name. For loops absorbed by `patch()` it is the function name. It is `''` when there is neither.
+- `source` is `'add'` or `'patch'`.
+- A callback that keeps failing is reported **once**, not on every frame. It is reported again if it runs cleanly and then fails again.
+- `async` callbacks are covered too: a returned promise that rejects is reported the same way.
+- If `onError` itself throws or rejects, that is logged and the original error falls back to the default report.
 
 ### Labelling Callbacks
 
@@ -303,6 +319,10 @@ Resets the clock's elapsed time to `0` and resumes the loop.
 ### Tempus.usage
 
 `number` - Fraction of the last frame's delta spent inside Tempus callbacks (`duration / deltaTime`).
+
+### Tempus.onError
+
+`(error, { label, source }) => void` - Called when a callback throws or returns a promise that rejects, once per failure streak. Unset by default, in which case errors go to the global `reportError()`. See [Error Handling](#error-handling).
 
 ### Tempus.inspect()
 
