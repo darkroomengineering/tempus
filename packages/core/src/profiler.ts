@@ -365,7 +365,10 @@ export function profiler(options: ProfilerOptions = {}): ProfilerHandle {
         // Rolling average over the sample window (~1s at 60fps) rather than the
         // last frame, so the once-a-second readout stays stable instead of
         // latching onto a single spiky frame.
-        const duration = average(entry.samples)
+        // An adaptive callback running 1 frame in N only costs a frame 1/N of
+        // its run time on average; skipped frames record no sample.
+        const divisor = entry.divisor ?? 1
+        const duration = average(entry.samples) / divisor
         const label = escapeHTML(entry.label)
         return {
           label: entry.source === 'patch' ? `${label} ⟳` : label,
@@ -373,6 +376,7 @@ export function profiler(options: ProfilerOptions = {}): ProfilerHandle {
           order: entry.order,
           throttled: entry.fps !== Number.POSITIVE_INFINITY,
           fps: entry.fps,
+          divisor,
           color: colorFor(entry.label),
         }
       })
@@ -429,6 +433,11 @@ export function profiler(options: ProfilerOptions = {}): ProfilerHandle {
               ? `<span class="tempus-profiler-badge">${escapeHTML(String(e.fps))}${
                   typeof e.fps === 'number' ? 'fps' : ''
                 }</span>`
+              : ''
+          }
+          ${
+            e.divisor > 1
+              ? `<span class="tempus-profiler-badge" title="adaptive: running 1 frame in ${e.divisor}">1/${e.divisor}</span>`
               : ''
           }
           <span class="tempus-profiler-ms">${e.duration.toFixed(2)}ms</span>

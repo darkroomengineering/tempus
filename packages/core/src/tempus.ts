@@ -63,13 +63,16 @@ type PatchEntry = {
 // its `minFps` floor.
 type AdaptiveState = {
   minFps?: number
-  // How many due frames were skipped since the callback last ran.
-  skipped: number
+  // Counts the frames this callback was due; it runs when `tick` is a multiple
+  // of its divisor. Starts at `phase`, a different offset per callback, so
+  // degraded callbacks take turns instead of all landing on the same frame.
+  phase: number
+  tick: number
   // deltaTime accumulated over skipped frames, so the callback sees the full
   // time since it last ran rather than a single frame's delta.
   skippedDelta: number
-  // Smoothed cost (ms) of one run, used to project the load if it were to run
-  // more often again (see TempusImpl.projectLoad).
+  // Smoothed cost (ms) of one run, used to estimate the load at any level
+  // (see TempusImpl.projectLoad).
   cost: number
 }
 
@@ -77,8 +80,19 @@ type AdaptiveState = {
 // once every this many due frames (60fps -> 15fps).
 const ADAPTIVE_DEFAULT_MAX_DIVISOR = 4
 
-// Smoothing factor for the load averages driving adaptive quality.
+// Smoothing factor for the averages driving adaptive quality.
 const ADAPTIVE_EMA = 0.2
+
+// Outlier-resistant moving average. A sample can only pull the average up by
+// a bounded amount per update (twice the average plus `slack`), so a single
+// long frame (GC pause, shader compile, first-run JIT) barely moves it, while
+// a sustained rise still converges within a few updates because the bound
+// grows with the average.
+function smooth(average: number, sample: number, slack: number) {
+  return (
+    average + (Math.min(sample, average * 2 + slack) - average) * ADAPTIVE_EMA
+  )
+}
 
 type CallbackEntry = {
   callback: TempusCallback
@@ -92,10 +106,25 @@ type CallbackEntry = {
   adaptive?: AdaptiveState
 }
 
+function createAdaptiveState(
+  option: NonNullable<TempusOptions['adaptive']>
+): AdaptiveState {
+  const phase = Framerate.adaptiveCount++
+  return {
+    minFps: typeof option === 'object' ? option.minFps : undefined,
+    phase,
+    tick: phase,
+    skippedDelta: 0,
+    cost: 0,
+  }
+}
+
 class Framerate {
   // Bumped on every add()/remove() in any bucket, so Tempus knows when its
   // merged, order-sorted queue is out of date.
   static revision = 0
+  // Hands each adaptive callback a different stagger offset.
+  static adaptiveCount = 0
 
   callbacks: CallbackEntry[] = []
   fps: number | string
@@ -248,15 +277,19 @@ class TempusImpl {
   // their own minFps floor). Thresholds are fractions of `frameBudget`.
   adaptive: TempusAdaptiveConfig = {
     high: 0.9,
-    low: 0.6,
+    low: 0.75,
     downFrames: 6,
     upFrames: 60,
   }
   private _adaptiveLevel = 0
-  private adaptiveLoad = 0
+  // Smoothed work per frame (ms) of everything that is not adaptive.
   private adaptiveBaseLoad = 0
+  // Smoothed time between frames (ms); 0 until the first measured frame.
+  private adaptiveFrameInterval = 0
   private adaptiveOverFrames = 0
   private adaptiveUnderFrames = 0
+  // The adaptive subset of `queue`, rebuilt with it.
+  private adaptiveQueue: { entry: CallbackEntry; framerate: Framerate }[] = []
 
   get adaptiveLevel() {
     return this._adaptiveLevel
@@ -310,11 +343,14 @@ class TempusImpl {
       framerate.lastTickDate = 0
       for (const entry of framerate.callbacks) {
         if (!entry.adaptive) continue
-        entry.adaptive.skipped = 0
+        entry.adaptive.tick = entry.adaptive.phase
         entry.adaptive.skippedDelta = 0
       }
     }
-    this.resetAdaptive()
+    // Keep the measured costs: they describe the callbacks, not the clock.
+    this._adaptiveLevel = 0
+    this.adaptiveOverFrames = 0
+    this.adaptiveUnderFrames = 0
 
     this.clock.reset()
     this.play()
@@ -366,15 +402,7 @@ class TempusImpl {
         callback,
         order: resolvedOrder,
         label,
-        adaptive: adaptive
-          ? {
-              minFps:
-                typeof adaptive === 'object' ? adaptive.minFps : undefined,
-              skipped: 0,
-              skippedDelta: 0,
-              cost: 0,
-            }
-          : undefined,
+        adaptive: adaptive ? createAdaptiveState(adaptive) : undefined,
       })
     }
 
@@ -390,6 +418,7 @@ class TempusImpl {
         .sort(
           (a, b) => a.entry.order - b.entry.order || a.entry.uid - b.entry.uid
         )
+      this.adaptiveQueue = this.queue.filter(({ entry }) => entry.adaptive)
       this.queueRevision = Framerate.revision
     }
 
@@ -397,14 +426,15 @@ class TempusImpl {
   }
 
   // The rate (fps) a callback runs at when not degraded: its bucket's fps, or
-  // the display rate for uncapped and relative ('50%') buckets. The display
-  // rate is never taken below targetFps: the measured rate collapses exactly
-  // when frames are overloaded, which would wrongly loosen the minFps floor.
+  // targetFps for uncapped and relative ('50%') buckets. Deliberately not the
+  // measured frame rate: that one jitters every frame and collapses exactly
+  // when frames are overloaded, which would move the minFps floor around.
   private nominalFps(framerate: Framerate) {
-    const display = Math.max(this.targetFps, this.fps ?? 0)
-    if (framerate.isRelativeFps) return display / framerate.maxFramesCount
+    if (framerate.isRelativeFps) {
+      return this.targetFps / framerate.maxFramesCount
+    }
     const fps = framerate.fps as number
-    return Number.isFinite(fps) ? Math.min(fps, display) : display
+    return Number.isFinite(fps) ? Math.min(fps, this.targetFps) : this.targetFps
   }
 
   // Largest divisor this callback accepts before falling under its floor.
@@ -424,50 +454,80 @@ class TempusImpl {
     return Math.min(level + 1, this.maxDivisor(entry, framerate))
   }
 
-  // Estimated per-frame work (ms) at a given level: the non-adaptive load plus
-  // each adaptive callback's run cost spread over its divisor at that level.
+  // Fraction of frames on which a bucket is due: 1 for uncapped buckets, 1/N
+  // for relative ones, and for fps buckets the share of actual frames they
+  // land on (a 30fps bucket is due on half the frames of a 60fps loop).
+  private dueRate(framerate: Framerate) {
+    if (framerate.isRelativeFps) return 1 / framerate.maxFramesCount
+    const fps = framerate.fps as number
+    if (!Number.isFinite(fps)) return 1
+    const interval = this.adaptiveFrameInterval || this.frameBudget
+    return Math.min(1, (fps * interval) / 1000)
+  }
+
+  // Estimated average work per frame (ms) at a given level: the non-adaptive
+  // load plus each adaptive callback's run cost, spread over how often it
+  // would run at that level.
   private projectLoad(level: number) {
     let load = this.adaptiveBaseLoad
-    for (const { entry, framerate } of this.getQueue()) {
-      if (!entry.adaptive || !entry.active) continue
-      load += entry.adaptive.cost / this.divisor(entry, framerate, level)
+    for (const { entry, framerate } of this.adaptiveQueue) {
+      load +=
+        (entry.adaptive!.cost * this.dueRate(framerate)) /
+        this.divisor(entry, framerate, level)
     }
     return load
   }
 
-  private resetAdaptive() {
-    this._adaptiveLevel = 0
-    this.adaptiveLoad = 0
-    this.adaptiveBaseLoad = 0
-    this.adaptiveOverFrames = 0
-    this.adaptiveUnderFrames = 0
-  }
+  // Hysteresis controller. Both decisions use the same estimate of the load at
+  // a given level (projectLoad), never the raw work of recent frames: degraded
+  // callbacks make that alternate between heavy and light frames, and it lags
+  // behind a level change. Step down after `downFrames` consecutive frames
+  // where the estimate for the current level is above `high`; step back up
+  // after `upFrames` consecutive frames where the estimate for the level above
+  // is below `low`. The gap between the two is what stops it from flapping.
+  private updateAdaptive(
+    work: number,
+    adaptiveWork: number,
+    deltaTime: number
+  ) {
+    const budget = this.frameBudget
+    const slack = budget / 2
 
-  // Hysteresis controller: step down one level after `downFrames` consecutive
-  // frames whose smoothed load is above `high`, step back up only after
-  // `upFrames` consecutive frames where the *projected* load one level up is
-  // below `low`. Projecting (rather than reading the current, already-reduced
-  // load) is what stops it from flapping between two levels.
-  private updateAdaptive(work: number, adaptiveWork: number) {
+    // Measured every frame, even with no adaptive callback registered, so the
+    // estimates are current the moment one is added.
+    this.adaptiveBaseLoad = smooth(
+      this.adaptiveBaseLoad,
+      work - adaptiveWork,
+      slack
+    )
+    if (deltaTime) {
+      this.adaptiveFrameInterval = smooth(
+        this.adaptiveFrameInterval || budget,
+        deltaTime,
+        slack
+      )
+    }
+
+    // Refresh `adaptiveQueue` in case callbacks were added or removed.
+    this.getQueue()
+
     let maxLevel = 0
-    for (const { entry, framerate } of this.getQueue()) {
-      if (!entry.adaptive || !entry.active) continue
+    for (const { entry, framerate } of this.adaptiveQueue) {
       maxLevel = Math.max(maxLevel, this.maxDivisor(entry, framerate) - 1)
     }
+    if (this._adaptiveLevel > maxLevel) this._adaptiveLevel = maxLevel
     if (maxLevel === 0) {
-      if (this._adaptiveLevel) this.resetAdaptive()
+      this.adaptiveOverFrames = 0
+      this.adaptiveUnderFrames = 0
       return
     }
-    if (this._adaptiveLevel > maxLevel) this._adaptiveLevel = maxLevel
 
-    this.adaptiveLoad += (work - this.adaptiveLoad) * ADAPTIVE_EMA
-    this.adaptiveBaseLoad +=
-      (work - adaptiveWork - this.adaptiveBaseLoad) * ADAPTIVE_EMA
-
-    const budget = this.frameBudget
     const { high, low, downFrames, upFrames } = this.adaptive
 
-    if (this.adaptiveLoad > budget * high && this._adaptiveLevel < maxLevel) {
+    if (
+      this._adaptiveLevel < maxLevel &&
+      this.projectLoad(this._adaptiveLevel) > budget * high
+    ) {
       this.adaptiveUnderFrames = 0
       if (++this.adaptiveOverFrames >= downFrames) {
         this._adaptiveLevel++
@@ -484,9 +544,6 @@ class TempusImpl {
       if (++this.adaptiveUnderFrames >= upFrames) {
         this._adaptiveLevel--
         this.adaptiveUnderFrames = 0
-        // Restart the smoothed load from the projection for the new level,
-        // so the next decision isn't based on the cheaper, degraded frames.
-        this.adaptiveLoad = this.projectLoad(this._adaptiveLevel)
       }
     } else {
       this.adaptiveUnderFrames = 0
@@ -537,13 +594,11 @@ class TempusImpl {
         const adaptive = entry.adaptive
         if (adaptive) {
           // Degraded: skip this due frame and carry its delta forward.
-          if (adaptive.skipped + 1 < this.divisor(entry, framerate)) {
-            adaptive.skipped++
+          if (adaptive.tick++ % this.divisor(entry, framerate) !== 0) {
             adaptive.skippedDelta += framerate.dueDeltaTime
             continue
           }
           this.state.deltaTime = framerate.dueDeltaTime + adaptive.skippedDelta
-          adaptive.skipped = 0
           adaptive.skippedDelta = 0
         } else {
           this.state.deltaTime = framerate.dueDeltaTime
@@ -556,9 +611,7 @@ class TempusImpl {
         pushSample(entry.samples, duration)
 
         if (adaptive) {
-          adaptive.cost = adaptive.cost
-            ? adaptive.cost + (duration - adaptive.cost) * ADAPTIVE_EMA
-            : duration
+          adaptive.cost = smooth(adaptive.cost, duration, this.frameBudget / 2)
           adaptiveWork += duration
         }
       }
@@ -570,7 +623,7 @@ class TempusImpl {
       this.usage = duration / deltaTime
     }
 
-    this.updateAdaptive(duration, adaptiveWork)
+    this.updateAdaptive(duration, adaptiveWork, deltaTime)
 
     this.frameCount++
   }

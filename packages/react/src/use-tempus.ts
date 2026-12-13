@@ -14,16 +14,19 @@ function useTempus(callback: TempusCallback, options?: TempusOptions) {
   // Depend on the option values themselves so an inline options object doesn't
   // resubscribe on every render. (Not JSON.stringify: it turns Infinity and
   // -Infinity into null, so e.g. order: Infinity -> -Infinity went unnoticed.)
-  const { order, priority, fps, label } = options ?? {}
+  const { order, priority, fps, label, adaptive } = options ?? {}
+  // `adaptive` may be an inline object: depend on what it holds instead.
+  const isAdaptive = Boolean(adaptive)
+  const minFps = typeof adaptive === 'object' ? adaptive.minFps : undefined
 
   useEffect(() => {
     return Tempus.add(
       (...args) => {
         callbackRef.current(...args)
       },
-      { order, priority, fps, label }
+      { order, priority, fps, label, adaptive: isAdaptive && { minFps } }
     )
-  }, [order, priority, fps, label])
+  }, [order, priority, fps, label, isAdaptive, minFps])
 }
 
 export { useTempus }

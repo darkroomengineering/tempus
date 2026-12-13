@@ -92,9 +92,10 @@ Tempus.add(
   () => {
     const info = Tempus.inspect().find((i) => i.label === 'particles')
     const divisor = info?.divisor ?? 1
+    // Average work per frame: a callback running 1 frame in N counts for 1/N.
     const work = Tempus.inspect()
       .filter((i) => i.source === 'add' && i.label !== 'tempus:profiler')
-      .reduce((sum, i) => sum + (i.samples.at(-1) ?? 0), 0)
+      .reduce((sum, i) => sum + (i.samples.at(-1) ?? 0) / (i.divisor ?? 1), 0)
     $('level').textContent = String(Tempus.adaptiveLevel)
     $('divisor').textContent =
       divisor === 1 ? 'every frame' : `1 frame in ${divisor}`

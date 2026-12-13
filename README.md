@@ -154,7 +154,11 @@ Tempus.add(particles, { adaptive: true })
 Tempus.add(background, { adaptive: { minFps: 30 } })
 ```
 
-`deltaTime` covers the whole time since the callback last ran, so motion integrated with it stays correct, just choppier. Tempus steps down after a few frames over `high` and steps back up only after many frames where the *projected* cost one level up stays under `low`, so it doesn't flap between levels. Read the current level from `Tempus.adaptiveLevel`, and tune it with `Tempus.adaptive` (defaults `{ high: 0.9, low: 0.6, downFrames: 6, upFrames: 60 }`, thresholds as fractions of the frame budget). It only measures work run through Tempus, not the browser's own rendering.
+`deltaTime` covers the whole time since the callback last ran, so motion integrated with it stays correct, just choppier. When several adaptive callbacks are degraded they take turns, so their work is spread across frames instead of landing on the same one.
+
+Tempus estimates the average work per frame at each level from the measured cost of every callback. It steps down after a few frames where the estimate for the current level is above `high`, and steps back up only after many frames where the estimate for the level above stays under `low`, so it doesn't flap between levels. A single long frame (a GC pause, a shader compile) is not enough to degrade. Read the current level from `Tempus.adaptiveLevel`, and tune it with `Tempus.adaptive` (defaults `{ high: 0.9, low: 0.75, downFrames: 6, upFrames: 60 }`, thresholds as fractions of the frame budget).
+
+Two things to know: it only measures work run through Tempus, not the browser's own rendering, and `minFps` is worked out against `Tempus.targetFps` for uncapped callbacks, so set `targetFps` to your display's rate if you target more than 60fps.
 
 ### Ping Pong Technique
 
