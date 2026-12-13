@@ -55,3 +55,12 @@ export type TempusCallbackInfo = {
   // Adaptive callbacks only: currently runs once every `divisor` due frames.
   divisor?: number
 }
+
+// Receives any error thrown by a callback, or the rejection of a promise it
+// returned. `label` is the callback's label, falling back to its function name
+// (the function name alone for loops absorbed by patch()); it is '' when there
+// is neither. `source` says how the callback was registered.
+export type TempusErrorHandler = (
+  error: unknown,
+  info: { label: string; source: 'add' | 'patch' }
+) => void
