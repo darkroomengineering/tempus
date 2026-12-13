@@ -1,4 +1,4 @@
-// Visibility gating for Tempus.add({ visible }).
+// Visibility gating for Tempus.add({ visibility }).
 //
 // A gated callback is skipped (paused) while its element is off screen and/or
 // while the page is hidden, and flagged on resume so Tempus can clamp its
@@ -10,7 +10,7 @@
 // visibilitychange listener is shared by every gated callback, so gating N
 // callbacks costs the same handful of browser observers as gating one.
 
-import type { TempusVisibleOptions } from './types'
+import type { TempusVisibilityOptions } from './types'
 
 // The bits of a callback entry this module reads and writes.
 export type VisibilityTarget = {
@@ -141,26 +141,26 @@ function watchElement(
 // --- Public -----------------------------------------------------------------
 
 function normalize(
-  visible: boolean | Element | TempusVisibleOptions | null | undefined
-): TempusVisibleOptions | undefined {
-  if (!visible) return undefined
-  if (visible === true) return {}
+  visibility: boolean | Element | TempusVisibilityOptions | null | undefined
+): TempusVisibilityOptions | undefined {
+  if (!visibility) return undefined
+  if (visibility === true) return {}
   // Plain objects are options; anything else is an element. (Not
   // `instanceof Element`, which fails for elements from another frame.)
-  const proto = Object.getPrototypeOf(visible)
+  const proto = Object.getPrototypeOf(visibility)
   if (proto === Object.prototype || proto === null) {
-    return visible as TempusVisibleOptions
+    return visibility as TempusVisibilityOptions
   }
-  return { element: visible as Element }
+  return { element: visibility as Element }
 }
 
-// Starts gating `target` according to `visible`. Returns a cleanup function,
+// Starts gating `target` according to `visibility`. Returns a cleanup function,
 // or undefined when the option doesn't gate anything.
 export function watchVisibility(
   target: VisibilityTarget,
-  visible: boolean | Element | TempusVisibleOptions | null | undefined
+  visibility: boolean | Element | TempusVisibilityOptions | null | undefined
 ): (() => void) | undefined {
-  const options = normalize(visible)
+  const options = normalize(visibility)
   if (!options) return undefined
 
   const { element, rootMargin = '0px', threshold = 0 } = options

@@ -120,30 +120,30 @@ render
 
 ### Pause When Not Visible
 
-Pass `visible` to skip a callback while nobody can see it. Tempus watches the element with a shared `IntersectionObserver` and listens for the tab being hidden, so gating many callbacks stays cheap.
+Pass `visibility` to skip a callback while nobody can see it. Tempus watches the element with a shared `IntersectionObserver` and listens for the tab being hidden, so gating many callbacks stays cheap.
 
 ```javascript
 // Pause while the canvas is off screen or the tab is hidden
-Tempus.add(renderScene, { visible: canvas })
+Tempus.add(renderScene, { visibility: canvas })
 
 // Only pause while the tab is hidden
-Tempus.add(updateTicker, { visible: true })
+Tempus.add(updateTicker, { visibility: true })
 
 // Start a bit before the element scrolls in, once half of it is visible,
 // and keep running in a hidden tab
 Tempus.add(renderScene, {
-  visible: { element: canvas, rootMargin: '200px', threshold: 0.5, page: false },
+  visibility: { element: canvas, rootMargin: '200px', threshold: 0.5, page: false },
 })
 ```
 
-A callback that was off screen resumes with a normal `deltaTime`: one frame, or one interval of its `fps`. After the tab was hidden, a gated callback's first `deltaTime` is also clamped to that, instead of the whole time the tab was away, so animations driven by `deltaTime` carry on where they stopped. Callbacks without `visible` still receive the full gap.
+A callback that was off screen resumes with a normal `deltaTime`: one frame, or one interval of its `fps`. After the tab was hidden, a gated callback's first `deltaTime` is also clamped to that, instead of the whole time the tab was away, so animations driven by `deltaTime` carry on where they stopped. Callbacks without `visibility` still receive the full gap.
 
 Notes:
 
 - An element-gated callback doesn't run until the observer first reports the element on screen, which is about one frame after it is added or scrolls in. Use `rootMargin` to start a little early.
 - With `threshold`, an element taller than the viewport may never reach the fraction you ask for, and then its callback never runs.
 - An invalid `rootMargin` or `threshold` throws, like `new IntersectionObserver()` does.
-- With `useTempus`, `visible` (or `visible.element`) can also be a React ref. While the ref is empty the callback doesn't run; it starts once the element is rendered.
+- With `useTempus`, `visibility` (or `visibility.element`) can also be a React ref. While the ref is empty the callback doesn't run; it starts once the element is rendered.
 
 ### Idle Pattern (frame budget)
 
@@ -273,7 +273,7 @@ Adds an animation callback to the loop.
   - `priority`: `number` - **Deprecated** alias for `order`
   - `fps`: `number | string` (default: Infinity) - Target frame rate. A number throttles to that absolute FPS; a string like `'50%'` runs at a fraction of the system frame rate
   - `label`: `string` - Optional name shown in `Tempus.inspect()` and the profiler overlay
-  - `visible`: `boolean | Element | { element?, rootMargin?, threshold?, page? }` (default: always run) - Pause the callback while it can't be seen. `true` pauses while the tab is hidden; an `Element` also pauses while it is off screen. `rootMargin` (default `'0px'`) and `threshold` (default `0`) tune the `IntersectionObserver`; `page: false` ignores the tab being hidden
+  - `visibility`: `boolean | Element | { element?, rootMargin?, threshold?, page? }` (default: always run) - Pause the callback while it can't be seen. `true` pauses while the tab is hidden; an `Element` also pauses while it is off screen. `rootMargin` (default `'0px'`) and `threshold` (default `0`) tune the `IntersectionObserver`; `page: false` ignores the tab being hidden
 - **Returns**: `() => void` - Unsubscribe function
 
 ### Tempus.play()
@@ -313,7 +313,7 @@ Returns a `TempusCallbackInfo[]` timing snapshot of every active callback (both 
 - `order`: `number`
 - `fps`: `number | string`
 - `source`: `'add' | 'patch'`
-- `visible`: `boolean` - `false` while a callback is paused by its `visible` option
+- `visible`: `boolean` - `false` while a callback is paused by its `visibility` option
 
 ### Tempus.patch()
 

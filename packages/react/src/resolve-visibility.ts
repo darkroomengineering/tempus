@@ -1,18 +1,18 @@
 import type { RefObject } from 'react'
-import type { TempusOptions, TempusVisibleOptions } from 'tempus'
+import type { TempusOptions, TempusVisibilityOptions } from 'tempus'
 
-export type VisibleTarget =
+export type VisibilityTarget =
   | Element
   | RefObject<Element | null>
   | null
   | undefined
 
-// Same as Tempus.add's `visible`, but `element` (or `visible` itself) may also
+// Same as Tempus.add's `visibility`, but `element` (or `visibility` itself) may also
 // be a React ref.
-export type UseTempusVisible =
+export type UseTempusVisibility =
   | boolean
-  | VisibleTarget
-  | (Omit<TempusVisibleOptions, 'element'> & { element?: VisibleTarget })
+  | VisibilityTarget
+  | (Omit<TempusVisibilityOptions, 'element'> & { element?: VisibilityTarget })
 
 function isRef(value: unknown): value is RefObject<Element | null> {
   if (typeof value !== 'object' || value === null || !('current' in value)) {
@@ -23,33 +23,39 @@ function isRef(value: unknown): value is RefObject<Element | null> {
   return proto === Object.prototype || proto === null
 }
 
-export type ResolvedVisible = {
+export type ResolvedVisibility = {
   // True when a ref was given but holds no element yet. The element can't be
   // seen, so the callback must not run; the hook subscribes once the ref is
   // filled on a later render.
   pending: boolean
   // What to pass to Tempus.add.
-  visible: TempusOptions['visible']
-  // Primitives and stable references describing `visible`, so an inline
+  visibility: TempusOptions['visibility']
+  // Primitives and stable references describing `visibility`, so an inline
   // options object doesn't resubscribe on every render.
   key: unknown[]
 }
 
 // Reads refs, so call it from an effect (after the element has mounted).
-export function resolveVisible(visible: UseTempusVisible): ResolvedVisible {
-  if (typeof visible === 'boolean' || visible == null) {
-    return { pending: false, visible, key: [visible] }
+export function resolveVisibility(
+  visibility: UseTempusVisibility
+): ResolvedVisibility {
+  if (typeof visibility === 'boolean' || visibility == null) {
+    return { pending: false, visibility, key: [visibility] }
   }
 
-  if (isRef(visible)) {
-    const element = visible.current
-    return { pending: !element, visible: element, key: [element] }
+  if (isRef(visibility)) {
+    const element = visibility.current
+    return { pending: !element, visibility: element, key: [element] }
   }
 
-  const proto = Object.getPrototypeOf(visible)
+  const proto = Object.getPrototypeOf(visibility)
   if (proto !== Object.prototype && proto !== null) {
     // An element.
-    return { pending: false, visible: visible as Element, key: [visible] }
+    return {
+      pending: false,
+      visibility: visibility as Element,
+      key: [visibility],
+    }
   }
 
   const {
@@ -57,11 +63,11 @@ export function resolveVisible(visible: UseTempusVisible): ResolvedVisible {
     rootMargin,
     threshold,
     page,
-  } = visible as Exclude<UseTempusVisible, VisibleTarget | boolean>
+  } = visibility as Exclude<UseTempusVisibility, VisibilityTarget | boolean>
   const element = isRef(target) ? target.current : target
   return {
     pending: isRef(target) && !element,
-    visible: { element, rootMargin, threshold, page },
+    visibility: { element, rootMargin, threshold, page },
     key: ['options', element, rootMargin, threshold, page],
   }
 }

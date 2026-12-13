@@ -70,7 +70,7 @@ type CallbackEntry = {
   // Cleared by remove() so a callback unsubscribed mid-frame is skipped even
   // though the frame is still iterating the array it used to be in.
   active: boolean
-  // Maintained by the `visible` option (see visibility.ts). Always true for
+  // Maintained by the `visibility` option (see visibility.ts). Always true for
   // ungated callbacks. `resumed` marks the first run after a pause.
   visible: boolean
   resumed: boolean
@@ -170,12 +170,12 @@ class Framerate {
     callback,
     order,
     label,
-    visible,
+    visibility,
   }: {
     callback: TempusCallback
     order: number
     label: string
-    visible?: TempusOptions['visible']
+    visibility?: TempusOptions['visibility']
   }) {
     if (typeof callback !== 'function') {
       console.warn('Tempus.add: callback is not a function')
@@ -193,7 +193,7 @@ class Framerate {
       visible: true,
       resumed: false,
     }
-    const unwatch = watchVisibility(entry, visible)
+    const unwatch = watchVisibility(entry, visibility)
 
     // Copy-on-write (see dispatch): a callback added mid-frame must not
     // reshuffle the array the current frame is iterating.
@@ -334,7 +334,7 @@ class TempusImpl {
       priority,
       fps = Number.POSITIVE_INFINITY,
       label = '',
-      visible,
+      visibility,
     }: TempusOptions = {}
   ) {
     if (!isClient) return
@@ -354,7 +354,7 @@ class TempusImpl {
         callback,
         order: resolvedOrder,
         label,
-        visible,
+        visibility,
       })
     }
 
@@ -413,7 +413,7 @@ class TempusImpl {
       for (const { entry, framerate } of this.getQueue()) {
         // Skip buckets throttled out of this frame, callbacks that were
         // unsubscribed earlier in this same frame, and callbacks paused by
-        // their `visible` option.
+        // their `visibility` option.
         if (!framerate.due || !entry.active || !entry.visible) continue
 
         let entryDelta = framerate.dueDeltaTime

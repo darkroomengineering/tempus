@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { useTempus } from 'tempus/react'
 
-// `visible` with a ref whose element mounts later: the callback doesn't run
+// `visibility` with a ref whose element mounts later: the callback doesn't run
 // while the box isn't rendered, starts when it mounts and is on screen, and
 // stops again when it unmounts or scrolls away.
 function LateBox() {
@@ -22,7 +22,7 @@ function LateBox() {
         boxRef.current.style.rotate = `${angle.current}deg`
       }
     },
-    { visible: boxRef, label: 'late box' }
+    { visibility: boxRef, label: 'late box' }
   )
 
   return (

@@ -32,10 +32,10 @@ afterEach(() => {
 frame()
 frame()
 
-describe('visible: Element', () => {
+describe('visibility: Element', () => {
   test('stays paused until the element is reported on screen', () => {
     const element = createElement()
-    const { deltas } = track({ visible: element })
+    const { deltas } = track({ visibility: element })
 
     frame()
     frame()
@@ -51,7 +51,7 @@ describe('visible: Element', () => {
   // is paused. The clamp is what the hidden-page test below exercises.
   test('pauses off screen and resumes with one frame of deltaTime', () => {
     const element = createElement()
-    const { deltas } = track({ visible: element })
+    const { deltas } = track({ visibility: element })
     setIntersecting(element, true)
 
     frame(16)
@@ -70,7 +70,7 @@ describe('visible: Element', () => {
 
   test('ungated callbacks keep running', () => {
     const element = createElement()
-    const gated = track({ visible: element })
+    const gated = track({ visibility: element })
     const always = track({})
 
     frame()
@@ -83,9 +83,9 @@ describe('visible: Element', () => {
     const before = observers.length
     const a = createElement()
     const b = createElement()
-    const one = track({ visible: a })
-    const two = track({ visible: b })
-    const three = track({ visible: { element: a, rootMargin: '100px' } })
+    const one = track({ visibility: a })
+    const two = track({ visibility: b })
+    const three = track({ visibility: { element: a, rootMargin: '100px' } })
 
     expect(observers.length).toBe(before + 2)
 
@@ -98,17 +98,17 @@ describe('visible: Element', () => {
 
   test('a second callback on an already-visible element runs right away', () => {
     const element = createElement()
-    track({ visible: element })
+    track({ visibility: element })
     setIntersecting(element, true)
 
-    const { deltas } = track({ visible: element })
+    const { deltas } = track({ visibility: element })
     frame()
     expect(deltas.length).toBe(1)
   })
 
   test('threshold: runs only while enough of the element is on screen', () => {
     const element = createElement()
-    const { deltas } = track({ visible: { element, threshold: 0.5 } })
+    const { deltas } = track({ visibility: { element, threshold: 0.5 } })
 
     setIntersecting(element, true, 0.2)
     frame()
@@ -129,7 +129,7 @@ describe('visible: Element', () => {
     try {
       expect(() =>
         Tempus.add(() => {}, {
-          visible: { element: createElement(), rootMargin: 'nope' },
+          visibility: { element: createElement(), rootMargin: 'nope' },
         })
       ).toThrow()
     } finally {
@@ -141,7 +141,7 @@ describe('visible: Element', () => {
 
   test('unsubscribing twice is safe', () => {
     const before = observers.length
-    const { remove } = track({ visible: createElement() })
+    const { remove } = track({ visibility: createElement() })
     remove()
     remove()
     expect(observers.length).toBe(before)
@@ -152,7 +152,7 @@ describe('visible: Element', () => {
     const calls: string[] = []
     cleanups.push(
       Tempus.add(() => calls.push('b'), { order: 1 })!,
-      Tempus.add(() => calls.push('a'), { order: -1, visible: element })!
+      Tempus.add(() => calls.push('a'), { order: -1, visibility: element })!
     )
     setIntersecting(element, true)
     frame()
@@ -160,9 +160,9 @@ describe('visible: Element', () => {
   })
 })
 
-describe('visible: true (page)', () => {
+describe('visibility: true (page)', () => {
   test('pauses while the page is hidden and clamps the resume delta', () => {
-    const { deltas } = track({ visible: true })
+    const { deltas } = track({ visibility: true })
     frame(16)
     expect(deltas).toEqual([16])
 
@@ -180,8 +180,8 @@ describe('visible: true (page)', () => {
 
   test('element gates also pause on a hidden page unless page: false', () => {
     const element = createElement()
-    const withPage = track({ visible: element })
-    const withoutPage = track({ visible: { element, page: false } })
+    const withPage = track({ visibility: element })
+    const withoutPage = track({ visibility: { element, page: false } })
     setIntersecting(element, true)
 
     fakeDocument.setHidden(true)
@@ -191,8 +191,8 @@ describe('visible: true (page)', () => {
   })
 
   test('removes the visibilitychange listener when nothing needs it', () => {
-    const a = track({ visible: true })
-    const b = track({ visible: true })
+    const a = track({ visibility: true })
+    const b = track({ visibility: true })
     expect(fakeDocument.listenerCount).toBe(1)
     a.remove()
     expect(fakeDocument.listenerCount).toBe(1)
@@ -204,7 +204,7 @@ describe('visible: true (page)', () => {
 describe('throttled buckets', () => {
   test('a throttled callback resumes with its own interval, not the gap', () => {
     const element = createElement()
-    const { deltas } = track({ visible: element, fps: 30 })
+    const { deltas } = track({ visibility: element, fps: 30 })
     setIntersecting(element, true)
     for (let i = 0; i < 10; i++) frame(16)
     expect(deltas.length).toBeGreaterThan(0)
@@ -222,7 +222,7 @@ describe('throttled buckets', () => {
   })
 
   test("a '50%' callback resumes with its own two-frame interval", () => {
-    const { deltas } = track({ visible: true, fps: '50%' })
+    const { deltas } = track({ visibility: true, fps: '50%' })
     for (let i = 0; i < 6; i++) frame(16)
     expect(deltas.length).toBeGreaterThan(1)
     expect(deltas.at(-1)).toBe(32)
@@ -241,7 +241,7 @@ describe('throttled buckets', () => {
 describe('inspect()', () => {
   test('reports paused callbacks', () => {
     const element = createElement()
-    track({ visible: element, label: 'gated' })
+    track({ visibility: element, label: 'gated' })
     const row = () => Tempus.inspect().find((r) => r.label === 'gated')!
     expect(row().visible).toBe(false)
     setIntersecting(element, true)
@@ -249,7 +249,7 @@ describe('inspect()', () => {
   })
 })
 
-describe('no visible option', () => {
+describe('no visibility option', () => {
   test('behaves as before', () => {
     const { deltas } = track({})
     frame(16)

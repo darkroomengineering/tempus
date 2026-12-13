@@ -365,7 +365,7 @@ export function profiler(options: ProfilerOptions = {}): ProfilerHandle {
         // Rolling average over the sample window (~1s at 60fps) rather than the
         // last frame, so the once-a-second readout stays stable instead of
         // latching onto a single spiky frame.
-        // A callback paused by its `visible` option costs nothing right now;
+        // A callback paused by its `visibility` option costs nothing right now;
         // its samples are from before it paused.
         const duration = entry.visible ? average(entry.samples) : 0
         const label = escapeHTML(entry.label)

@@ -3,13 +3,16 @@
 import { useEffect, useRef } from 'react'
 import type { TempusCallback, TempusOptions } from 'tempus'
 import Tempus from 'tempus'
-import { resolveVisible, type UseTempusVisible } from './resolve-visible'
+import {
+  resolveVisibility,
+  type UseTempusVisibility,
+} from './resolve-visibility'
 
-type UseTempusOptions = Omit<TempusOptions, 'visible'> & {
-  // Same as Tempus.add's `visible`, but `element` (or `visible` itself) may
+type UseTempusOptions = Omit<TempusOptions, 'visibility'> & {
+  // Same as Tempus.add's `visibility`, but `element` (or `visibility` itself) may
   // also be a React ref. While the ref is empty the callback doesn't run; it
   // starts once the element is there on a later render of this component.
-  visible?: UseTempusVisible
+  visibility?: UseTempusVisibility
 }
 
 function useTempus(callback: TempusCallback, options?: UseTempusOptions) {
@@ -19,7 +22,7 @@ function useTempus(callback: TempusCallback, options?: UseTempusOptions) {
   const callbackRef = useRef(callback)
   callbackRef.current = callback
 
-  const { order, priority, fps, label, visible } = options ?? {}
+  const { order, priority, fps, label, visibility } = options ?? {}
 
   const subscription = useRef<{
     key: unknown[]
@@ -34,7 +37,7 @@ function useTempus(callback: TempusCallback, options?: UseTempusOptions) {
   //   resubscribe on every render. (Not JSON.stringify: it turns Infinity and
   //   -Infinity into null, so e.g. order: Infinity -> -Infinity went unnoticed.)
   useEffect(() => {
-    const resolved = resolveVisible(visible)
+    const resolved = resolveVisibility(visibility)
     const key = [order, priority, fps, label, resolved.pending, ...resolved.key]
 
     const current = subscription.current
@@ -55,7 +58,7 @@ function useTempus(callback: TempusCallback, options?: UseTempusOptions) {
             (...args) => {
               callbackRef.current(...args)
             },
-            { order, priority, fps, label, visible: resolved.visible }
+            { order, priority, fps, label, visibility: resolved.visibility }
           ),
     }
   })

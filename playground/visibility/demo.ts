@@ -1,5 +1,5 @@
 // Visibility-aware callbacks demo: 24 cards, each with its own Tempus callback
-// doing deliberately expensive work. With `visible` gating on, only the cards
+// doing deliberately expensive work. With `visibility` gating on, only the cards
 // on screen run; the rest are paused and show up as "paused" in the profiler.
 // Each card's hand is driven by deltaTime, so a clean resume means the hand
 // continues from where it stopped instead of jumping ahead.
@@ -60,7 +60,9 @@ function subscribe(gated: boolean) {
       },
       {
         label: `card ${i}`,
-        visible: gated ? { element: card.element, rootMargin: '0px' } : false,
+        visibility: gated
+          ? { element: card.element, rootMargin: '0px' }
+          : false,
       }
     )
   })
