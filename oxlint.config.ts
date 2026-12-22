@@ -296,6 +296,15 @@ export default defineConfig({
   },
   overrides: [
     {
+      // `frameStartTime` is read through `impl` in `budget()`, which the rule
+      // does not follow. A comment in the source would reach the published build.
+      files: ['packages/core/src/tempus.ts'],
+      rules: {
+        'no-unused-private-class-members': 'off',
+        '@typescript-eslint/no-unused-private-class-members': 'off',
+      },
+    },
+    {
       // packages/core has other dependencies, which switch these rules on or off.
       files: ['packages/core/**'],
       rules: {

@@ -263,6 +263,8 @@ class TempusImpl {
   private patchFailures = new Map<string, number>()
 
   constructor() {
+    // `budget()` is an object method, so it has its own `this`.
+    // oxlint-disable-next-line extra/no-this-alias
     const impl = this
     this.state = {
       time: 0,
