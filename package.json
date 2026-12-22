@@ -72,11 +72,11 @@
     "node": ">=18"
   },
   "devDependencies": {
-    "oxfmt": "^0.77.0",
+    "oxfmt": "^0.83.0",
     "oxlint": "^1.92.0",
     "oxlint-tsgolint": "^7.0.2006",
     "tsup": "^9.0.0",
-    "typescript": "^6.0.3"
+    "typescript": "^7.1.2"
   },
   "peerDependencies": {
     "react": ">=17.0.0"
