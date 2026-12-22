@@ -26,7 +26,7 @@ const originalCancelRAF = (isClient &&
   )) as typeof window.cancelAnimationFrame
 
 if (isClient) {
-  ;(window as any).tempusVersion = version
+  ;(window as unknown as { tempusVersion: string }).tempusVersion = version
 }
 
 function isThenable(value: unknown): value is PromiseLike<unknown> {
