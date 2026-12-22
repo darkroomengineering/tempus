@@ -1,0 +1,63 @@
+#hud {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  display: flex;
+  gap: 24px;
+  align-items: center;
+  padding: 12px 24px;
+  background: #111;
+  color: #fff;
+  font-family: monospace;
+}
+
+#hud .hint {
+  opacity: 0.5;
+}
+
+#grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+  gap: 24px;
+  padding: 24px;
+}
+
+.card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 16px;
+  border-radius: 12px;
+  background: #f2f2f2;
+  font-family: monospace;
+  transition: opacity 0.2s;
+}
+
+.card.paused {
+  opacity: 0.3;
+}
+
+.dial {
+  position: relative;
+  width: 100px;
+  height: 100px;
+  border: 2px solid #111;
+  border-radius: 50%;
+}
+
+.hand {
+  position: absolute;
+  left: 50%;
+  top: 8px;
+  width: 2px;
+  height: 42px;
+  margin-left: -1px;
+  background: #e30613;
+  transform-origin: 50% 42px;
+}
+
+.meta {
+  display: flex;
+  gap: 8px;
+}

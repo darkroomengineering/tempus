@@ -11,6 +11,7 @@ import type {
   UID,
 } from './types'
 import { getUID } from './uid'
+import { watchVisibility } from './visibility'
 
 const isClient = typeof window !== 'undefined'
 
@@ -54,6 +55,10 @@ function pushSample(samples: number[], duration: number) {
 // stopped rescheduling), so dead loops disappear from the profiler view.
 const PATCH_STALE_FRAMES = 120
 
+// Upper bound (ms) on the deltaTime a callback sees on its first run after a
+// visibility pause (100ms = 10fps).
+const MAX_RESUME_DELTA = 100
+
 type PatchEntry = {
   callback: FrameRequestCallback
   label: string
@@ -73,6 +78,10 @@ type CallbackEntry = {
   // Set while the callback keeps throwing, so a callback that fails on every
   // run is reported once per streak instead of once per frame.
   failing: boolean
+  // Maintained by the `visibility` option (see visibility.ts). Always true for
+  // ungated callbacks. `resumed` marks the first run after a pause.
+  visible: boolean
+  resumed: boolean
 }
 
 class Framerate {
@@ -118,6 +127,14 @@ class Framerate {
     return 1000 / this.fps
   }
 
+  // The deltaTime one normal run of this bucket covers, given the duration of
+  // a normal frame. Used to clamp the first run after a visibility pause.
+  nominalDeltaTime(frameDelta: number) {
+    if (this.isRelativeFps) return frameDelta * this.maxFramesCount
+    if (this.fps === Number.POSITIVE_INFINITY) return frameDelta
+    return this.executionTime
+  }
+
   dispatch(state: TempusState) {
     this.due = true
     this.dueDeltaTime = state.deltaTime
@@ -161,10 +178,12 @@ class Framerate {
     callback,
     order,
     label,
+    visibility,
   }: {
     callback: TempusCallback
     order: number
     label: string
+    visibility?: TempusOptions['visibility']
   }) {
     if (typeof callback !== 'function') {
       console.warn('Tempus.add: callback is not a function')
@@ -172,23 +191,33 @@ class Framerate {
     }
 
     const uid = getUID()
+    const entry: CallbackEntry = {
+      callback,
+      order,
+      uid,
+      label,
+      samples: [],
+      active: true,
+      failing: false,
+      visible: true,
+      resumed: false,
+    }
+    const unwatch = watchVisibility(entry, visibility)
+
     // Copy-on-write (see dispatch): a callback added mid-frame must not
     // reshuffle the array the current frame is iterating.
-    this.callbacks = [
-      ...this.callbacks,
-      {
-        callback,
-        order,
-        uid,
-        label,
-        samples: [],
-        active: true,
-        failing: false,
-      },
-    ].sort((a, b) => a.order - b.order)
+    this.callbacks = [...this.callbacks, entry].sort(
+      (a, b) => a.order - b.order
+    )
     Framerate.revision++
 
-    return () => this.remove(uid)
+    let removed = false
+    return () => {
+      if (removed) return
+      removed = true
+      unwatch?.()
+      this.remove(uid)
+    }
   }
 
   remove(uid: UID) {
@@ -230,6 +259,10 @@ class TempusImpl {
   onError?: TempusErrorHandler
 
   private frameStartTime = performance.now()
+  // Duration of the previous frame, used to give a callback resuming from a
+  // visibility pause one normal frame of deltaTime. The current frame's delta
+  // can't be used for that: after the tab was hidden it spans the whole gap.
+  private previousDeltaTime = 0
 
   get frameBudget() {
     return 1000 / this.targetFps
@@ -322,6 +355,7 @@ class TempusImpl {
       priority,
       fps = Number.POSITIVE_INFINITY,
       label = '',
+      visibility,
     }: TempusOptions = {}
   ) {
     if (!isClient) return
@@ -337,7 +371,12 @@ class TempusImpl {
       if (!this.framerates[fps]) {
         this.framerates[fps] = new Framerate(fps, this.clock.time)
       }
-      return this.framerates[fps].add({ callback, order: resolvedOrder, label })
+      return this.framerates[fps].add({
+        callback,
+        order: resolvedOrder,
+        label,
+        visibility,
+      })
     }
 
     console.warn('Tempus.add: fps is not a number or a string ending with "%"')
@@ -456,11 +495,28 @@ class TempusImpl {
 
       // ...then run the due callbacks of all buckets in one pass, in `order`.
       for (const { entry, framerate } of this.getQueue()) {
-        // Skip buckets throttled out of this frame, and callbacks that were
-        // unsubscribed earlier in this same frame.
-        if (!framerate.due || !entry.active) continue
+        // Skip buckets throttled out of this frame, callbacks that were
+        // unsubscribed earlier in this same frame, and callbacks paused by
+        // their `visibility` option.
+        if (!framerate.due || !entry.active || !entry.visible) continue
 
-        this.state.deltaTime = framerate.dueDeltaTime
+        let entryDelta = framerate.dueDeltaTime
+        if (entry.resumed) {
+          // First run after a pause: report at most one normal run's worth
+          // of time, so animations driven by deltaTime don't jump. This only
+          // bites after the page was hidden (the frame's delta then spans the
+          // whole gap); after an off-screen pause the bucket's delta is
+          // already normal, because the bucket kept ticking.
+          entry.resumed = false
+          const frameDelta = this.previousDeltaTime || deltaTime
+          if (frameDelta) {
+            entryDelta = Math.min(
+              entryDelta,
+              framerate.nominalDeltaTime(frameDelta)
+            )
+          }
+        }
+        this.state.deltaTime = entryDelta
 
         // Timed by hand rather than with stopwatch() so the error is reported
         // after the sample is taken: time spent in onError is not the
@@ -497,6 +553,12 @@ class TempusImpl {
 
     if (deltaTime) {
       this.usage = duration / deltaTime
+      // Capped so the long frame right after the page comes back (it spans
+      // the whole time the tab was hidden) can't become a huge reference, and
+      // not sampled from the slow frames some browsers still run while hidden.
+      if (document.visibilityState !== 'hidden') {
+        this.previousDeltaTime = Math.min(deltaTime, MAX_RESUME_DELTA)
+      }
     }
 
     this.frameCount++
@@ -638,6 +700,7 @@ class TempusImpl {
       order: entry.order,
       fps: framerate.fps,
       source: 'add' as const,
+      visible: entry.visible,
     }))
 
     // Absorbed loops all run inside the single shim slot: every frame, never
@@ -648,6 +711,7 @@ class TempusImpl {
       order: 0,
       fps: Number.POSITIVE_INFINITY,
       source: 'patch' as const,
+      visible: true,
     }))
 
     return [...added, ...patched]

@@ -1,0 +1,14 @@
+---
+import '~/visibility/style.css'
+import Layout from '../layouts/Layout.astro'
+---
+
+<Layout title="tempus · visibility">
+  <header id="hud">
+    <label><input type="checkbox" id="gate" checked /> <code>visibility</code> gating</label>
+    <span id="running"></span>
+    <span class="hint">Scroll, or switch tabs and come back.</span>
+  </header>
+  <div id="grid"></div>
+  <script src="../../visibility/demo.ts"></script>
+</Layout>
