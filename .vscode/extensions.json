@@ -1,6 +1,6 @@
 {
   "recommendations": [
-    "biomejs.biome",
+    "oxc.oxc-vscode",
     "waderyan.gitblame",
     "csstools.postcss",
     "graphql.vscode-graphql-syntax"

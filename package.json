@@ -3,6 +3,7 @@
   "version": "1.0.0",
   "description": "one rAF to rule them all",
   "type": "module",
+  "packageManager": "bun@1.5.0",
   "sideEffects": false,
   "unpkg": "./dist/tempus.mjs",
   "main": "./dist/tempus.mjs",
@@ -27,9 +28,10 @@
     "build": "bun run build:core && bun run build:all",
     "build:core": "tsup --config tsup.core.ts",
     "build:all": "tsup",
-    "lint": "biome check packages",
-    "format": "biome format --write .",
-    "check": "biome check .",
+    "lint": "bun lint --no-script --threads=4 --report-unused-disable-directives --max-warnings=0 packages && bun fmt --no-script --check packages",
+    "format": "bun fmt --no-script",
+    "format:check": "bun fmt --no-script --check",
+    "check": "bun lint --no-script --threads=4 --report-unused-disable-directives --max-warnings=0 && bun fmt --no-script --check",
     "dev": "bun --filter playground dev",
     "website:dev": "bun run --cwd website dev",
     "website:build": "bun run --cwd website build",
@@ -70,7 +72,9 @@
     "node": ">=18"
   },
   "devDependencies": {
-    "@biomejs/biome": "2.6.10",
+    "oxfmt": "^0.77.0",
+    "oxlint": "^1.92.0",
+    "oxlint-tsgolint": "^7.0.2006",
     "tsup": "^9.0.0",
     "typescript": "^6.0.3"
   },

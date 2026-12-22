@@ -26,7 +26,7 @@ const originalCancelRAF = (isClient &&
   )) as typeof window.cancelAnimationFrame
 
 if (isClient) {
-  ;(window as any).tempusVersion = version
+  ;(window as unknown as { tempusVersion: string }).tempusVersion = version
 }
 
 function isThenable(value: unknown): value is PromiseLike<unknown> {
@@ -263,6 +263,8 @@ class TempusImpl {
   private patchFailures = new Map<string, number>()
 
   constructor() {
+    // `budget()` is an object method, so it has its own `this`.
+    // oxlint-disable-next-line extra/no-this-alias
     const impl = this
     this.state = {
       time: 0,

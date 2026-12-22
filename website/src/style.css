@@ -246,8 +246,7 @@
   /* A rule across the content, not across the gutters. */
   .band,
   .foot {
-    background:
-      linear-gradient(var(--line), var(--line)) top center /
+    background: linear-gradient(var(--line), var(--line)) top center /
       calc(100% - 2 * var(--gutter)) 1px no-repeat;
   }
 

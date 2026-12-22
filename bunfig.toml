@@ -1,0 +1,6 @@
+# Rules that `bun lint` has and the editor's `oxlint` package does not. They
+# stay out of oxlint.config.ts, which the VS Code extension has to load.
+[lint.rules]
+"no-dupe-args" = "error"
+"no-octal-escape" = "warn"
+"no-undef-init" = "warn"
