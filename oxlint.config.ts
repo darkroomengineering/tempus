@@ -102,7 +102,6 @@ export default defineConfig({
     'no-unneeded-ternary': 'warn',
     'extra/no-this-alias': 'warn',
     '@typescript-eslint/no-unnecessary-type-constraint': 'warn',
-    'no-undef-init': 'warn',
     'extra/use-arrow-function': 'warn',
     'unicorn/prefer-date-now': 'warn',
     'extra/use-flat-map': 'warn',
@@ -238,7 +237,6 @@ export default defineConfig({
     '@typescript-eslint/no-duplicate-enum-values': 'warn',
     'react/jsx-no-duplicate-props': 'error',
     'no-dupe-keys': 'error',
-    'no-dupe-args': 'error',
     '@typescript-eslint/no-empty-interface': [
       'error',
       { allowSingleExtends: true },
@@ -258,7 +256,6 @@ export default defineConfig({
     '@typescript-eslint/no-misused-new': 'error',
     'oxc/misrefactored-assign-op': 'error',
     'extra/no-non-null-asserted-optional-chain': 'error',
-    'no-octal-escape': 'warn',
     'no-proto': 'warn',
     'no-prototype-builtins': 'warn',
     'prefer-object-has-own': 'warn',
