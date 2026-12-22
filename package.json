@@ -3,6 +3,7 @@
   "version": "1.0.0",
   "description": "one rAF to rule them all",
   "type": "module",
+  "packageManager": "bun@1.5.0",
   "sideEffects": false,
   "unpkg": "./dist/tempus.mjs",
   "main": "./dist/tempus.mjs",
