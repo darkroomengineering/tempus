@@ -31,7 +31,7 @@ function sumPrimes(limit: number) {
 function _animate() {
   // a plain Tempus callback; the state arg (time/deltaTime/frame/budget) is
   // ignored here
-  const result = sumPrimes(50000)
+  sumPrimes(50000)
 }
 
 Tempus.patch()
@@ -41,7 +41,7 @@ element.style.width = '100px'
 element.style.height = '100px'
 document.querySelector('#app')!.appendChild(element)
 
-const animation = Lottie.loadAnimation({
+Lottie.loadAnimation({
   container: element, // the dom element that will contain the animation
   // renderer: 'svg',
   loop: true,
