@@ -573,6 +573,10 @@ class TempusImpl {
     )
 
     this.patchedRAF = ((callback: FrameRequestCallback): number => {
+      // Let the native rAF throw its usual TypeError at the call site; queued,
+      // a bad callback would break the flush for every loop after it.
+      if (typeof callback !== 'function') return originalRAF(callback)
+
       const id = ++this.rafHandleId
       this.rafQueue.set(id, callback)
       return id
